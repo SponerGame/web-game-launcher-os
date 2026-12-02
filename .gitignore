@@ -1,10 +1,24 @@
+# Tooling / deps
 node_modules/
-dist/
-target/
-.DS_Store
-Thumbs.db
-*.log
 .vscode/
 .idea/
-*.wasm
-Cargo.lock
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets / logs
+*.log
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+**/target/
+
+# Keep shipped playable assets and reproducible Rust lockfiles:
+# - games/**/*.wasm (e.g. Dot Catch) — players should not need cargo
+# - games/**/Cargo.lock
+# - vendor/ (MIT pixel-pets, etc.)
