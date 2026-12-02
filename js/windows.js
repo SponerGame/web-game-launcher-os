@@ -151,8 +151,6 @@ export function openWindow(opts) {
     </header>
     <div class="os-window__body"></div>
     <div class="os-window__resizers" aria-hidden="true">
-      <span data-resize="e"></span>
-      <span data-resize="s"></span>
       <span data-resize="se"></span>
     </div>
   `;

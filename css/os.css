@@ -500,32 +500,13 @@ button {
   transition: none;
 }
 
-.os-window__resizers span {
+.os-window__resizers [data-resize='se'] {
   position: absolute;
   z-index: 2;
-}
-
-.os-window__resizers [data-resize='e'] {
-  top: 28px;
-  right: 0;
-  width: 8px;
-  bottom: 14px;
-  cursor: ew-resize;
-}
-
-.os-window__resizers [data-resize='s'] {
-  left: 8px;
-  right: 14px;
-  bottom: 0;
-  height: 8px;
-  cursor: ns-resize;
-}
-
-.os-window__resizers [data-resize='se'] {
   right: 0;
   bottom: 0;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   cursor: nwse-resize;
 }
 
