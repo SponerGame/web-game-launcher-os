@@ -12,6 +12,7 @@ import {
 import { applyRadii } from './radii.js';
 import { getState, subscribe, update } from './state.js';
 import { applyTheme } from './themes.js';
+import { formatClock } from './time.js';
 import { applyWidgets } from './widgets.js';
 import { focusWindow, isMinimized, isOpen, listOpen, minimizeWindow } from './windows.js';
 
@@ -170,17 +171,17 @@ function syncControlPanel(s) {
 }
 
 function tickClock() {
-  const now = new Date();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  const time = document.getElementById('clock-time');
-  const date = document.getElementById('clock-date');
+  const { time, date, offset, label } = formatClock(new Date(), getState().timezone);
+  const timeEl = document.getElementById('clock-time');
+  const dateEl = document.getElementById('clock-date');
+  const tzEl = document.getElementById('clock-tz');
   const dockTime = document.getElementById('dock-time');
-  if (time) time.textContent = `${hh}:${mm}`;
-  if (dockTime) dockTime.textContent = `${hh}:${mm}`;
-  if (date) {
-    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    date.textContent = `${now.getDate()} ${days[now.getDay()]}`;
+  if (timeEl) timeEl.textContent = time;
+  if (dateEl) dateEl.textContent = date;
+  if (tzEl) tzEl.textContent = offset;
+  if (dockTime) {
+    dockTime.textContent = `${time} ${offset}`;
+    dockTime.title = label === 'local' ? `local · ${offset}` : `${label} · ${offset}`;
   }
 }
 

@@ -2,6 +2,7 @@ import {
   createProfile,
   deleteProfile,
   getState,
+  listTimezones,
   renameProfile,
   subscribe,
   switchProfile,
@@ -34,13 +35,13 @@ export const APPS = [
     dock: true,
     kind: 'native',
     width: 420,
-    height: 760,
+    height: 780,
     open: () =>
       openWindow({
         id: 'settings',
         title: 'Настройки',
-        width: 440,
-        height: 760,
+        width: 460,
+        height: 780,
         body: buildSettings(),
       }),
   },
@@ -123,11 +124,18 @@ function buildSettings() {
         </select>
         <div class="profile-actions">
           <input class="field__input" id="profile-name" maxlength="24" value="${escapeAttr(s.profile)}" />
-          <button type="button" class="chip-btn" id="profile-rename">переим.</button>
-          <button type="button" class="chip-btn" id="profile-create">+</button>
-          <button type="button" class="chip-btn" id="profile-delete" ${s.profiles.length <= 1 ? 'disabled' : ''}>×</button>
+          <button type="button" class="chip-btn chip-btn--label" id="profile-rename">переименовать</button>
+          <button type="button" class="chip-btn chip-btn--accent" id="profile-create" title="Создать" aria-label="Создать">+</button>
+          <button type="button" class="chip-btn" id="profile-delete" title="Удалить" aria-label="Удалить" ${s.profiles.length <= 1 ? 'disabled' : ''}>×</button>
         </div>
       </div>
+
+      <label class="field">
+        <span>Часовой пояс</span>
+        <select class="field__input" id="set-timezone">
+          ${timezoneOptions(s.timezone)}
+        </select>
+      </label>
 
       <div class="field">
         <span>Цветовой профиль</span>
@@ -154,7 +162,7 @@ function buildSettings() {
         <input class="field__range" id="set-brightness" type="range" min="40" max="100" value="${Math.round(s.brightness * 100)}" />
       </label>
 
-      <p class="app-hint">Тема, виджеты, громкость и скругление хранятся в активном профиле. Переключение профиля подставляет его настройки.</p>
+      <p class="app-hint">Тема, виджеты, громкость, скругление и часовой пояс хранятся в активном профиле.</p>
     `;
 
     const grid = root.querySelector('#theme-grid');
@@ -221,6 +229,11 @@ function buildSettings() {
 
     root.querySelector('#profile-delete')?.addEventListener('click', () => {
       deleteProfile(getState().profile);
+    });
+
+    root.querySelector('#set-timezone')?.addEventListener('change', (e) => {
+      const t = /** @type {HTMLSelectElement} */ (e.target);
+      update({ timezone: t.value });
     });
 
     root.querySelector('#set-radius')?.addEventListener('input', (e) => {
@@ -337,6 +350,20 @@ function buildGamesFolder() {
     </div>
   `;
   return root;
+}
+
+/** @param {string} current */
+function timezoneOptions(current) {
+  const choices = [...listTimezones()];
+  if (current && !choices.some((c) => c.id === current)) {
+    choices.push({ id: current, label: current });
+  }
+  return choices
+    .map(
+      (tz) =>
+        `<option value="${escapeAttr(tz.id)}"${tz.id === current ? ' selected' : ''}>${escapeHtml(tz.label)}</option>`,
+    )
+    .join('');
 }
 
 /** @param {string} value */

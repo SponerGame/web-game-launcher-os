@@ -11,6 +11,7 @@ export const DEFAULT_PROFILE = 'гость';
  *   radius: number,
  *   volume: number,
  *   brightness: number,
+ *   timezone: string,
  *   widgets: Record<string, boolean>,
  *   notes: string,
  *   points: number,
@@ -39,6 +40,7 @@ function baseProfile() {
     radius: RADIUS_SCALE_DEFAULT,
     volume: 0.75,
     brightness: 1,
+    timezone: 'local',
     widgets: defaultWidgets(),
     notes: '',
     points: 0,
@@ -71,6 +73,49 @@ function normalizeProfileName(name) {
   return String(name || '').trim().slice(0, 24) || DEFAULT_PROFILE;
 }
 
+/** Curated list for settings UI. */
+export const TIMEZONE_CHOICES = [
+  { id: 'local', label: 'Системный' },
+  { id: 'UTC', label: 'UTC' },
+  { id: 'Europe/Kaliningrad', label: 'Калининград' },
+  { id: 'Europe/Moscow', label: 'Москва' },
+  { id: 'Europe/Samara', label: 'Самара' },
+  { id: 'Asia/Yekaterinburg', label: 'Екатеринбург' },
+  { id: 'Asia/Omsk', label: 'Омск' },
+  { id: 'Asia/Krasnoyarsk', label: 'Красноярск' },
+  { id: 'Asia/Irkutsk', label: 'Иркутск' },
+  { id: 'Asia/Yakutsk', label: 'Якутск' },
+  { id: 'Asia/Vladivostok', label: 'Владивосток' },
+  { id: 'Asia/Magadan', label: 'Магадан' },
+  { id: 'Asia/Kamchatka', label: 'Камчатка' },
+  { id: 'Europe/Kyiv', label: 'Киев' },
+  { id: 'Europe/Minsk', label: 'Минск' },
+  { id: 'Europe/Berlin', label: 'Берлин' },
+  { id: 'Europe/London', label: 'Лондон' },
+  { id: 'America/New_York', label: 'Нью-Йорк' },
+  { id: 'America/Los_Angeles', label: 'Лос-Анджелес' },
+  { id: 'Asia/Tokyo', label: 'Токио' },
+  { id: 'Asia/Shanghai', label: 'Шанхай' },
+];
+
+/** @returns {{ id: string, label: string }[]} */
+export function listTimezones() {
+  return TIMEZONE_CHOICES;
+}
+
+/** @param {unknown} value */
+function sanitizeTimezone(value) {
+  const tz = String(value || 'local');
+  if (tz === 'local') return 'local';
+  try {
+    // Throws RangeError for invalid IANA names.
+    Intl.DateTimeFormat('en-US', { timeZone: tz }).format(new Date());
+    return tz;
+  } catch {
+    return 'local';
+  }
+}
+
 /**
  * @param {Partial<ProfileData> & Record<string, unknown>} raw
  * @returns {ProfileData}
@@ -88,6 +133,7 @@ function sanitizeProfile(raw) {
       : base.radius,
     volume: Number.isFinite(volume) ? clamp(volume, 0, 1) : base.volume,
     brightness: Number.isFinite(brightness) ? clamp(brightness, 0.4, 1) : base.brightness,
+    timezone: sanitizeTimezone(raw.timezone),
     widgets: sanitizeWidgets(raw.widgets),
     notes: String(raw.notes || '').slice(0, 20000),
     points: Number.isFinite(points) ? Math.max(0, Math.floor(points)) : 0,

@@ -37,6 +37,7 @@ export function hostSnapshot() {
     theme: s.theme,
     radius: s.radius,
     volume: s.volume,
+    timezone: s.timezone,
     widgets: s.widgets,
     profile: s.profile,
     points: s.points,
