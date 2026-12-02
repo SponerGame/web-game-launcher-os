@@ -169,7 +169,7 @@ function buildSettings() {
           ).join('')}
         </select>
         <label class="field" style="margin-top:8px" id="pet-oneko-wrap" ${s.petEngine === 'oneko' ? '' : 'hidden'}>
-          <span>Скин oneko</span>
+          <span>Скин</span>
           <select class="field__input" id="pet-pixel">
             ${ONEKO_SKINS.map(
               (p) =>
@@ -177,7 +177,7 @@ function buildSettings() {
             ).join('')}
           </select>
         </label>
-        <p class="app-hint">Miku (webmeji): лазает по краям, тащи мышкой. oneko.js: питомец за курсором (Neko / Sakura / Tomoyo).</p>
+        <p class="app-hint">oneko.js: бежит за курсором; если мышь стоит — садится на виджеты, titlebar окон и dock. Скины: Sakura, Tomoyo, Neko, Tora, Dog, BSD.</p>
       </div>
 
       <label class="field">

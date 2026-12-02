@@ -229,8 +229,12 @@
 
   function frame() {
     frameCount += 1;
-    const diffX = nekoPosX - mousePosX;
-    const diffY = nekoPosY - mousePosY;
+    // WebOS: optional perch target (widgets / dock) when set.
+    const target = window.__WEBOS_ONEKO_TARGET__;
+    const aimX = target && Number.isFinite(target.x) ? target.x : mousePosX;
+    const aimY = target && Number.isFinite(target.y) ? target.y : mousePosY;
+    const diffX = nekoPosX - aimX;
+    const diffY = nekoPosY - aimY;
     const distance = Math.sqrt(diffX ** 2 + diffY ** 2);
 
     if (distance < nekoSpeed || distance < 48) {
