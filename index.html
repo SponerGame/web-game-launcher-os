@@ -93,12 +93,25 @@
     <div id="desktop" hidden></div>
     <script>
       (function () {
+        var BOOT_MS = 1500;
+        var startedAt = Date.now();
         var status = document.getElementById('boot-status');
         var boot = document.getElementById('boot');
         var desktop = document.getElementById('desktop');
 
         function setStatus(text) {
           if (status) status.textContent = text;
+        }
+
+        function finishBoot() {
+          setStatus('ready');
+          var wait = Math.max(0, BOOT_MS - (Date.now() - startedAt));
+          setTimeout(function () {
+            boot.classList.add('is-out');
+            setTimeout(function () {
+              boot.remove();
+            }, 380);
+          }, wait);
         }
 
         function loadStylesheet(href) {
@@ -149,13 +162,7 @@
             return import('./js/main.js');
           })
           .then(function () {
-            setStatus('ready');
-            requestAnimationFrame(function () {
-              boot.classList.add('is-out');
-              setTimeout(function () {
-                boot.remove();
-              }, 380);
-            });
+            finishBoot();
           })
           .catch(function (err) {
             console.error(err);

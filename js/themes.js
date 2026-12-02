@@ -1,11 +1,13 @@
 /** @typedef {Record<string, string>} ThemeVars */
+/** @typedef {{ wall: string, surface: string, text: string, accent: string }} ThemePreview */
 
-/** @type {Record<string, { id: string, label: string, hint: string, vars: ThemeVars }>} */
+/** @type {Record<string, { id: string, label: string, hint: string, preview: ThemePreview, vars: ThemeVars }>} */
 export const THEMES = {
   sage: {
     id: 'sage',
     label: 'Sage Watch',
     hint: 'шалфей / pixel-watch',
+    preview: { wall: '#2a3d2a', surface: '#161e16', text: '#c8e6c8', accent: '#e6c84a' },
     vars: {
       '--wallpaper':
         'radial-gradient(ellipse 80% 60% at 70% 40%, #4a6b45 0%, transparent 55%), radial-gradient(ellipse 50% 40% at 20% 80%, #2f4a32 0%, transparent 50%), linear-gradient(160deg, #1c281c 0%, #2a3d2a 35%, #3d5a3a 70%, #1a2418 100%)',
@@ -40,6 +42,7 @@ export const THEMES = {
     id: 'sakura',
     label: 'Sakura Dose',
     hint: 'nso / пастель',
+    preview: { wall: '#f8bbd0', surface: '#fffafc', text: '#2a1a24', accent: '#ff4d8d' },
     vars: {
       '--wallpaper':
         'radial-gradient(ellipse 70% 50% at 75% 30%, #f7a8c4 0%, transparent 50%), radial-gradient(ellipse 40% 35% at 15% 70%, #c9b6f2 0%, transparent 45%), linear-gradient(165deg, #fce4ec 0%, #f8bbd0 40%, #e1bee7 75%, #f3e5f5 100%)',
@@ -74,6 +77,7 @@ export const THEMES = {
     id: 'mint',
     label: 'Mint Glow',
     hint: 'мята / y2k',
+    preview: { wall: '#b8f5e0', surface: '#ffffff', text: '#0f2e28', accent: '#00c896' },
     vars: {
       '--wallpaper':
         'radial-gradient(ellipse 60% 50% at 30% 20%, #7dffc8 0%, transparent 45%), radial-gradient(ellipse 50% 40% at 80% 70%, #a8f0ff 0%, transparent 50%), linear-gradient(150deg, #e8fff6 0%, #b8f5e0 45%, #d4f0ff 100%)',
@@ -108,6 +112,7 @@ export const THEMES = {
     id: 'ink',
     label: 'Ink Night',
     hint: 'wear os / dark',
+    preview: { wall: '#141a24', surface: '#12161c', text: '#e8ecf4', accent: '#8ab4ff' },
     vars: {
       '--wallpaper':
         'radial-gradient(ellipse 70% 50% at 60% 35%, #2a3548 0%, transparent 55%), linear-gradient(165deg, #0b0d12 0%, #141a24 50%, #0e1218 100%)',
@@ -142,6 +147,7 @@ export const THEMES = {
     id: 'lilac',
     label: 'Lilac CRT',
     hint: 'сирень / ретро',
+    preview: { wall: '#2a2040', surface: '#201834', text: '#efe6ff', accent: '#ffb3e0' },
     vars: {
       '--wallpaper':
         'radial-gradient(ellipse 55% 45% at 25% 40%, #c4a8e8 0%, transparent 50%), radial-gradient(ellipse 45% 40% at 80% 75%, #9ec4f0 0%, transparent 45%), linear-gradient(155deg, #1a1428 0%, #2a2040 40%, #3a2858 100%)',

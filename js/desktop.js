@@ -2,7 +2,7 @@ import { APPS, launchApp } from './apps.js';
 import { onBridgeMessage } from './bridge.js';
 import { getState, subscribe, update } from './state.js';
 import { applyTheme } from './themes.js';
-import { focusWindow, isOpen, listOpen } from './windows.js';
+import { focusWindow, isMinimized, isOpen, listOpen, minimizeWindow } from './windows.js';
 
 let timerMs = 0;
 let timerRunning = false;
@@ -53,11 +53,15 @@ function renderDock() {
     btn.title = app.title;
     btn.innerHTML = `<span>${app.icon}</span>`;
     btn.addEventListener('click', () => {
-      if (isOpen(app.id)) {
-        focusWindow(app.id); // also restores if minimized
+      if (!isOpen(app.id)) {
+        launchApp(app.id);
         return;
       }
-      launchApp(app.id);
+      if (isMinimized(app.id)) {
+        focusWindow(app.id);
+        return;
+      }
+      minimizeWindow(app.id);
     });
     dock.appendChild(btn);
   }
@@ -84,13 +88,8 @@ function bindWidgets() {
     });
   });
 
-  const wifi = document.getElementById('toggle-wifi');
-  const bt = document.getElementById('toggle-bt');
   const vol = document.getElementById('slider-volume');
   const bri = document.getElementById('slider-brightness');
-
-  wifi?.addEventListener('click', () => update({ wifi: !getState().wifi }));
-  bt?.addEventListener('click', () => update({ bluetooth: !getState().bluetooth }));
 
   vol?.addEventListener('input', (e) => {
     const t = /** @type {HTMLInputElement} */ (e.target);
@@ -109,8 +108,6 @@ function bindWidgets() {
  * @param {ReturnType<typeof getState>} s
  */
 function syncControlPanel(s) {
-  document.getElementById('toggle-wifi')?.classList.toggle('is-on', s.wifi);
-  document.getElementById('toggle-bt')?.classList.toggle('is-on', s.bluetooth);
   const vol = document.getElementById('slider-volume');
   const bri = document.getElementById('slider-brightness');
   if (vol instanceof HTMLInputElement && document.activeElement !== vol) {

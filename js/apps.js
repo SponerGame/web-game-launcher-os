@@ -24,14 +24,14 @@ export const APPS = [
     icon: '⚙',
     dock: true,
     kind: 'native',
-    width: 440,
-    height: 520,
+    width: 420,
+    height: 620,
     open: () =>
       openWindow({
         id: 'settings',
         title: 'Настройки',
-        width: 440,
-        height: 520,
+        width: 420,
+        height: 620,
         body: buildSettings(),
       }),
   },
@@ -131,9 +131,18 @@ function buildSettings() {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `theme-swatch${s.theme === theme.id ? ' is-active' : ''}`;
-        btn.style.setProperty('--swatch', theme.vars['--accent'] || '#fff');
-        btn.style.setProperty('--swatch-bg', theme.vars['--surface-strong'] || '#111');
-        btn.innerHTML = `<strong>${escapeHtml(theme.label)}</strong><span>${escapeHtml(theme.hint)}</span>`;
+        btn.dataset.themeId = theme.id;
+        const p = theme.preview;
+        btn.innerHTML = `
+          <div class="theme-swatch__preview" aria-hidden="true">
+            <span style="background:${p.wall}"></span>
+            <span style="background:${p.surface}"></span>
+            <span style="background:${p.text}"></span>
+            <span style="background:${p.accent}"></span>
+          </div>
+          <strong>${escapeHtml(theme.label)}</strong>
+          <span>${escapeHtml(theme.hint)}</span>
+        `;
         btn.addEventListener('click', () => update({ theme: theme.id }));
         grid.appendChild(btn);
       }
@@ -172,9 +181,7 @@ function buildSettings() {
       const s = getState();
       grid.querySelectorAll('.theme-swatch').forEach((el) => {
         const btn = /** @type {HTMLElement} */ (el);
-        const label = btn.querySelector('strong')?.textContent || '';
-        const theme = Object.values(THEMES).find((t) => t.label === label);
-        btn.classList.toggle('is-active', theme?.id === s.theme);
+        btn.classList.toggle('is-active', btn.dataset.themeId === s.theme);
       });
       return;
     }

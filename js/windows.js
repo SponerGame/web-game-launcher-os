@@ -12,10 +12,54 @@ export function isOpen(id) {
 /**
  * @param {string} id
  */
+export function isMinimized(id) {
+  const win = openWindows.get(id);
+  return Boolean(win?.classList.contains('is-minimized') || win?.classList.contains('is-minimizing'));
+}
+
+/**
+ * @param {string} id
+ */
+export function minimizeWindow(id) {
+  const win = openWindows.get(id);
+  if (!win) return;
+  if (win.classList.contains('is-minimized') || win.classList.contains('is-minimizing')) return;
+
+  win.classList.remove('is-focused', 'is-restoring');
+  win.classList.add('is-minimizing');
+
+  const finish = (event) => {
+    if (event && event.target !== win) return;
+    win.removeEventListener('animationend', finish);
+    win.classList.remove('is-minimizing');
+    win.classList.add('is-minimized');
+    document.dispatchEvent(new CustomEvent('webos:windows', { detail: listOpen() }));
+  };
+
+  win.addEventListener('animationend', finish);
+}
+
+/**
+ * @param {string} id
+ */
 export function focusWindow(id) {
   const win = openWindows.get(id);
   if (!win) return;
-  win.classList.remove('is-minimized');
+  const wasMinimized =
+    win.classList.contains('is-minimized') || win.classList.contains('is-minimizing');
+  win.classList.remove('is-minimized', 'is-minimizing');
+  if (wasMinimized) {
+    win.classList.remove('is-restoring');
+    // force reflow so restore animation restarts
+    void win.offsetWidth;
+    win.classList.add('is-restoring');
+    const clear = (event) => {
+      if (event && event.target !== win) return;
+      win.removeEventListener('animationend', clear);
+      win.classList.remove('is-restoring');
+    };
+    win.addEventListener('animationend', clear);
+  }
   zCounter += 1;
   win.style.zIndex = String(zCounter);
   win.classList.add('is-focused');
@@ -58,7 +102,6 @@ export function listOpen() {
 export function openWindow(opts) {
   const existing = openWindows.get(opts.id);
   if (existing) {
-    existing.classList.remove('is-minimized');
     focusWindow(opts.id);
     return existing;
   }
@@ -121,8 +164,7 @@ export function openWindow(opts) {
 
   win.querySelector('[data-action="min"]')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    win.classList.add('is-minimized');
-    document.dispatchEvent(new CustomEvent('webos:windows', { detail: listOpen() }));
+    minimizeWindow(opts.id);
   });
 
   enableDrag(win, win.querySelector('[data-drag]'));

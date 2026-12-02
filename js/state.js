@@ -8,8 +8,6 @@ const base = () => ({
   theme: 'sage',
   volume: 0.75,
   brightness: 1,
-  wifi: true,
-  bluetooth: false,
   notes: '',
   points: 0,
   achievements: [],
@@ -44,8 +42,6 @@ function sanitize(next) {
     theme: THEME_IDS.includes(next.theme) ? next.theme : 'sage',
     volume: Number.isFinite(volume) ? clamp(volume, 0, 1) : 0.75,
     brightness: Number.isFinite(brightness) ? clamp(brightness, 0.4, 1) : 1,
-    wifi: Boolean(next.wifi),
-    bluetooth: Boolean(next.bluetooth),
     notes: String(next.notes || '').slice(0, 20000),
     points: Number.isFinite(points) ? Math.max(0, Math.floor(points)) : 0,
     achievements: Array.isArray(next.achievements)
