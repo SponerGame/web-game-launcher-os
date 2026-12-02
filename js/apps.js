@@ -9,7 +9,7 @@ import {
   switchProfile,
   update,
 } from './state.js';
-import { ONEKO_SKINS, PET_ENGINES } from './pets.js';
+import { CODEX_PETS, ONEKO_SKINS, PET_ENGINES } from './pets.js';
 import { THEMES } from './themes.js';
 import { defaultLayout, WIDGETS } from './widgets.js';
 import { openWindow } from './windows.js';
@@ -169,15 +169,24 @@ function buildSettings() {
           ).join('')}
         </select>
         <label class="field" style="margin-top:8px" id="pet-oneko-wrap" ${s.petEngine === 'oneko' ? '' : 'hidden'}>
-          <span>Скин</span>
-          <select class="field__input" id="pet-pixel">
+          <span>Скин oneko</span>
+          <select class="field__input" id="pet-oneko-skin">
             ${ONEKO_SKINS.map(
               (p) =>
                 `<option value="${escapeAttr(p.id)}"${s.petPixel === p.id ? ' selected' : ''}>${escapeHtml(p.label)}</option>`,
             ).join('')}
           </select>
         </label>
-        <p class="app-hint">oneko.js: бежит за курсором; если мышь стоит — садится на виджеты, titlebar окон и dock. Скины: Sakura, Tomoyo, Neko, Tora, Dog, BSD.</p>
+        <label class="field" style="margin-top:8px" id="pet-codex-wrap" ${s.petEngine === 'codex' ? '' : 'hidden'}>
+          <span>Codex pet</span>
+          <select class="field__input" id="pet-codex-skin">
+            ${CODEX_PETS.map(
+              (p) =>
+                `<option value="${escapeAttr(p.id)}"${s.petPixel === p.id ? ' selected' : ''}>${escapeHtml(p.label)} · ${escapeHtml(p.license)}</option>`,
+            ).join('')}
+          </select>
+        </label>
+        <p class="app-hint">Codex Pets — атласы с github.com/topics/codex-pets (CDN, без файлов в репо). oneko — классика. В покое оба садятся на виджеты / dock. Лицензии у каждого пета в списке.</p>
       </div>
 
       <label class="field">
@@ -274,15 +283,24 @@ function buildSettings() {
     });
 
     const syncPetWraps = (engine) => {
-      const wrap = root.querySelector('#pet-oneko-wrap');
-      if (wrap instanceof HTMLElement) wrap.hidden = engine !== 'oneko';
+      const onekoWrap = root.querySelector('#pet-oneko-wrap');
+      const codexWrap = root.querySelector('#pet-codex-wrap');
+      if (onekoWrap instanceof HTMLElement) onekoWrap.hidden = engine !== 'oneko';
+      if (codexWrap instanceof HTMLElement) codexWrap.hidden = engine !== 'codex';
     };
     root.querySelector('#pet-engine')?.addEventListener('change', (e) => {
       const t = /** @type {HTMLSelectElement} */ (e.target);
-      update({ petEngine: t.value });
-      syncPetWraps(t.value);
+      const engine = t.value;
+      const fallback =
+        engine === 'codex' ? CODEX_PETS[0].id : engine === 'oneko' ? ONEKO_SKINS[0].id : getState().petPixel;
+      update({ petEngine: engine, petPixel: fallback });
+      syncPetWraps(engine);
     });
-    root.querySelector('#pet-pixel')?.addEventListener('change', (e) => {
+    root.querySelector('#pet-oneko-skin')?.addEventListener('change', (e) => {
+      const t = /** @type {HTMLSelectElement} */ (e.target);
+      update({ petPixel: t.value });
+    });
+    root.querySelector('#pet-codex-skin')?.addEventListener('change', (e) => {
       const t = /** @type {HTMLSelectElement} */ (e.target);
       update({ petPixel: t.value });
     });

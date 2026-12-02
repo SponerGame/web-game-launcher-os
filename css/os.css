@@ -834,8 +834,9 @@ html.is-shell-immersive .dock {
   margin-left: 4px;
 }
 
-/* oneko above windows/dock */
-#oneko {
+/* pets above windows/dock */
+#oneko,
+.webos-codex-pet {
   z-index: 45 !important;
 }
 
