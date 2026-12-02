@@ -9,7 +9,7 @@ import {
   subscribeRadio,
   toggle,
 } from './radio.js';
-import { applyPets } from './pets.js';
+import { applyPets, syncDeskTheme } from './pets.js';
 import { applyRadii } from './radii.js';
 import { getState, subscribe, update } from './state.js';
 import { applyTheme } from './themes.js';
@@ -53,6 +53,7 @@ export function bootDesktop() {
   subscribe((s) => {
     applyTheme(s.theme);
     applyRadii(s.radius);
+    syncDeskTheme();
     applyWidgets(s.widgets, s.layout);
     syncWidgetEditMode(s.widgetEdit);
     applyBrightness(s.brightness);

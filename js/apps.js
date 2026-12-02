@@ -9,7 +9,7 @@ import {
   switchProfile,
   update,
 } from './state.js';
-import { LIVE2D_MODELS, PET_ENGINES, PIXEL_PETS } from './pets.js';
+import { DESK_SKINS, LIVE2D_MODELS, PET_ENGINES } from './pets.js';
 import { THEMES } from './themes.js';
 import { defaultLayout, WIDGETS } from './widgets.js';
 import { openWindow } from './windows.js';
@@ -168,10 +168,10 @@ function buildSettings() {
               `<option value="${escapeAttr(e.id)}"${s.petEngine === e.id ? ' selected' : ''}>${escapeHtml(e.label)}</option>`,
           ).join('')}
         </select>
-        <label class="field" style="margin-top:8px" id="pet-pixel-wrap" ${s.petEngine === 'pixel' ? '' : 'hidden'}>
-          <span>Pixel / чиби</span>
+        <label class="field" style="margin-top:8px" id="pet-pixel-wrap" ${s.petEngine === 'desk' ? '' : 'hidden'}>
+          <span>Скин</span>
           <select class="field__input" id="pet-pixel">
-            ${PIXEL_PETS.map(
+            ${DESK_SKINS.map(
               (p) =>
                 `<option value="${escapeAttr(p.id)}"${s.petPixel === p.id ? ' selected' : ''}>${escapeHtml(p.label)}</option>`,
             ).join('')}
@@ -186,7 +186,7 @@ function buildSettings() {
             ).join('')}
           </select>
         </label>
-        <p class="app-hint">Pixel Pets: тащи/бросай чиби; в покое садится на виджеты, окна и dock. Live2D: глаза следят за курсором, виджеты кликабельны сквозь кота, перенос — за ручку ⠿.</p>
+        <p class="app-hint">DeskSprite (MIT): тащи/бросай, сажай обратно за CRT-стол, гуляет по столу. Live2D: глаза за курсором, клики сквозь кота, перенос — ⠿.</p>
       </div>
 
       <label class="field">
@@ -285,7 +285,7 @@ function buildSettings() {
     const syncPetWraps = (engine) => {
       const pixelWrap = root.querySelector('#pet-pixel-wrap');
       const liveWrap = root.querySelector('#pet-live2d-wrap');
-      if (pixelWrap instanceof HTMLElement) pixelWrap.hidden = engine !== 'pixel';
+      if (pixelWrap instanceof HTMLElement) pixelWrap.hidden = engine !== 'desk';
       if (liveWrap instanceof HTMLElement) liveWrap.hidden = engine !== 'live2d';
     };
 

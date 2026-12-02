@@ -1,27 +1,23 @@
 /**
  * Desktop companions for WebOS:
- * - pixel: MIT pixel-pets — drag/throw + perch on widgets when idle
- * - live2d: corner mascot (eyes follow cursor); grip to move, canvas click-through
+ * - desk: MIT desksprite — grab/throw/seat on its CRT desk, roam the page
+ * - live2d: corner mascot; grip to move, canvas click-through
  */
 
 export const PET_ENGINES = [
   { id: 'off', label: 'Выкл' },
-  { id: 'pixel', label: 'Pixel Pets (чиби)' },
+  { id: 'desk', label: 'DeskSprite' },
   { id: 'live2d', label: 'Live2D' },
 ];
 
-/** @type {{ id: string, label: string, color: string }[]} */
-export const PIXEL_PETS = [
-  { id: 'magical-girl', label: 'Magical Girl', color: 'pink' },
-  { id: 'neko-girl', label: 'Neko Girl', color: 'orange' },
-  { id: 'little-witch', label: 'Little Witch', color: 'purple' },
-  { id: 'kitsune', label: 'Kitsune', color: 'white' },
-  { id: 'shrine-maiden', label: 'Shrine Maiden', color: 'classic' },
-  { id: 'student', label: 'Student', color: 'navy' },
-  { id: 'dragon-princess', label: 'Dragon Princess', color: 'red' },
-  { id: 'cat', label: 'Cat', color: 'orange' },
-  { id: 'corgi', label: 'Corgi', color: 'red' },
+/** Built-in desksprite skins (plus aliases from old pixel-pets prefs). */
+export const DESK_SKINS = [
+  { id: 'cat', label: 'Cat' },
+  { id: 'blue-boy', label: 'Blue Boy' },
 ];
+
+/** @deprecated kept as alias for settings imports */
+export const PIXEL_PETS = DESK_SKINS;
 
 /** @type {{ id: string, label: string, path: string }[]} */
 export const LIVE2D_MODELS = [
@@ -37,71 +33,46 @@ export const LIVE2D_MODELS = [
   },
 ];
 
-const PIXEL_SRC = new URL('../vendor/pixel-pets/pets.min.js', import.meta.url).href;
+const DESK_SRC = new URL('../vendor/desksprite/desksprite.js', import.meta.url).href;
 const LIVE2D_SRC = 'https://unpkg.com/l2d-widget/dist/index.min.js';
-const IDLE_PERCH_MS = 1600;
-const PERCH_TICK_MS = 700;
 
-/** @type {'off' | 'pixel' | 'live2d'} */
+/** @type {'off' | 'desk' | 'live2d'} */
 let activeEngine = 'off';
+/** @type {{ destroy?: () => void, setStatus?: Function, say?: Function, el?: HTMLElement | null } | null} */
+let deskPet = null;
 /** @type {{ destroy?: () => void } | null} */
 let live2dWidget = null;
 /** @type {HTMLElement | null} */
 let live2dRoot = null;
 let live2dLoaded = false;
 let applyGen = 0;
-/** @type {ReturnType<typeof setTimeout> | null} */
-let perchTimer = null;
-/** @type {((e: PointerEvent) => void) | null} */
-let perchMouseMove = null;
-let lastPointerAt = 0;
 
-/**
- * @returns {{
- *   PixelPets?: {
- *     add: (opts: object) => PetLike,
- *     pets: PetLike[],
- *     destroy: () => void,
- *     reset?: () => void,
- *     setNightSleep?: (on: boolean) => void,
- *     setLang?: (lang: string) => void,
- *     setScroll?: (mode: string) => void,
- *   },
- *   L2D_WIDGET?: { createWidget: (opts: object) => { destroy?: () => void } },
- * }}
- */
 function petGlobals() {
   return /** @type {any} */ (globalThis);
 }
 
 /**
- * @typedef {{
- *   remove?: () => void,
- *   playTarget?: { x: number, y: number, stop?: number, webosPerch?: boolean } | null,
- *   treat?: unknown,
- *   dragging?: boolean,
- *   px?: number,
- *   x?: number,
- *   y?: number,
- * }} PetLike
- */
-
-/**
  * @param {unknown} value
- * @returns {'off' | 'pixel' | 'live2d'}
+ * @returns {'off' | 'desk' | 'live2d'}
  */
 export function sanitizePetEngine(value) {
-  const id = String(value || 'off');
-  return PET_ENGINES.some((e) => e.id === id) ? /** @type {'off' | 'pixel' | 'live2d'} */ (id) : 'off';
+  let id = String(value || 'off');
+  if (id === 'pixel') id = 'desk'; // migrate from pixel-pets
+  return PET_ENGINES.some((e) => e.id === id) ? /** @type {'off' | 'desk' | 'live2d'} */ (id) : 'off';
 }
 
 /**
  * @param {unknown} value
  */
 export function sanitizePixelPet(value) {
-  const id = String(value || 'magical-girl');
-  return PIXEL_PETS.some((p) => p.id === id) ? id : 'magical-girl';
+  const id = String(value || 'cat');
+  if (DESK_SKINS.some((s) => s.id === id)) return id;
+  // old pixel-pets character ids → closest desksprite skin
+  return 'cat';
 }
+
+/** @deprecated alias */
+export const sanitizeDeskSkin = sanitizePixelPet;
 
 /**
  * @param {unknown} value
@@ -118,7 +89,7 @@ function loadScript(src) {
   return new Promise((resolve, reject) => {
     const existing = document.querySelector(`script[data-webos-pet="${CSS.escape(src)}"]`);
     if (existing) {
-      if (src === PIXEL_SRC && !petGlobals().PixelPets) {
+      if (src === DESK_SRC && !petGlobals().DeskSprite) {
         existing.remove();
       } else if (src === LIVE2D_SRC && !petGlobals().L2D_WIDGET) {
         existing.remove();
@@ -140,11 +111,11 @@ function loadScript(src) {
   });
 }
 
-async function ensurePixel() {
+async function ensureDesk() {
   const g = petGlobals();
-  if (g.PixelPets?.add) return;
-  await loadScript(PIXEL_SRC);
-  if (!g.PixelPets?.add) throw new Error('PixelPets global missing');
+  if (g.DeskSprite?.start) return;
+  await loadScript(DESK_SRC);
+  if (!g.DeskSprite?.start) throw new Error('DeskSprite global missing');
 }
 
 async function ensureLive2d() {
@@ -155,123 +126,51 @@ async function ensureLive2d() {
   if (!g.L2D_WIDGET?.createWidget) throw new Error('L2D_WIDGET missing');
 }
 
-function clearPixelPets() {
-  const pp = petGlobals().PixelPets;
-  if (!pp?.pets) return;
-  for (const pet of [...pp.pets]) {
-    try {
-      pet.remove?.();
-    } catch {
-      /* ignore */
-    }
-  }
+function ensureMount() {
+  let el = document.getElementById('webos-pet-mount');
+  if (el instanceof HTMLElement) return el;
+  el = document.createElement('div');
+  el.id = 'webos-pet-mount';
+  el.className = 'webos-pet-mount';
+  const desktop = document.getElementById('desktop');
+  (desktop || document.body).appendChild(el);
+  return el;
 }
 
-function stopPerchLoop() {
-  if (perchTimer != null) {
-    clearTimeout(perchTimer);
-    perchTimer = null;
-  }
-  if (perchMouseMove) {
-    window.removeEventListener('pointermove', perchMouseMove);
-    perchMouseMove = null;
-  }
-  const pets = petGlobals().PixelPets?.pets || [];
-  for (const pet of pets) {
-    if (pet.playTarget?.webosPerch) pet.playTarget = null;
-  }
+function themeAccent() {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  return raw || '#ffb3e0';
 }
 
-/**
- * @returns {{ x: number, y: number, stop: number }[]}
- */
-function listPerchSpots() {
-  /** @type {{ x: number, y: number, stop: number }[]} */
-  const spots = [];
-
-  /**
-   * @param {Element | null} el
-   * @param {'top' | 'shelf'} mode
-   */
-  const add = (el, mode) => {
-    if (!(el instanceof HTMLElement)) return;
-    const r = el.getBoundingClientRect();
-    if (r.width < 28 || r.height < 18) return;
-    if (r.bottom < 8 || r.top > innerHeight - 8) return;
-    if (r.right < 8 || r.left > innerWidth - 8) return;
-    const x = r.left + r.width * (0.28 + Math.random() * 0.44);
-    const y =
-      mode === 'top'
-        ? r.top - 6
-        : Math.min(r.bottom - 8, r.top + Math.min(28, r.height * 0.35));
-    spots.push({
-      x: Math.min(Math.max(24, x), innerWidth - 24),
-      y: Math.min(Math.max(24, y), innerHeight - 24),
-      stop: 12,
-    });
+export function syncDeskTheme() {
+  const root = document.documentElement;
+  const map = {
+    '--ds-accent': 'var(--accent)',
+    '--ds-bezel': 'var(--surface-strong)',
+    '--ds-bezel-edge': 'var(--chrome)',
+    '--ds-readout': 'var(--ok)',
+    '--ds-working': 'var(--accent)',
+    '--ds-done': 'var(--ok)',
+    '--ds-error': 'var(--danger)',
+    '--ds-cal-dim': 'var(--text-mute)',
+    '--ds-today-bg': 'var(--accent)',
+    '--ds-today-ink': 'var(--accent-text)',
+    '--ds-bubble-bg': 'var(--surface-strong)',
+    '--ds-bubble-ink': 'var(--text)',
   };
-
-  document.querySelectorAll('[data-widget]').forEach((el) => {
-    if (!(el instanceof HTMLElement)) return;
-    if (el.hasAttribute('hidden') || el.classList.contains('is-widget-off')) return;
-    if (el.classList.contains('widget-slot')) return;
-    add(el, 'top');
-    add(el, 'shelf');
-  });
-
-  document.querySelectorAll('.os-window:not(.is-minimized)').forEach((win) => {
-    add(win.querySelector('.os-window__titlebar') || win, 'top');
-  });
-
-  add(document.querySelector('.dock'), 'top');
-  return spots;
+  for (const [k, v] of Object.entries(map)) {
+    root.style.setProperty(k, v);
+  }
 }
 
-function startPerchLoop() {
-  stopPerchLoop();
-  lastPointerAt = Date.now();
-  perchMouseMove = () => {
-    lastPointerAt = Date.now();
-    const pets = petGlobals().PixelPets?.pets || [];
-    for (const pet of pets) {
-      if (pet.playTarget?.webosPerch) pet.playTarget = null;
-    }
-  };
-  window.addEventListener('pointermove', perchMouseMove, { passive: true });
-
-  const tick = () => {
-    perchTimer = window.setTimeout(tick, PERCH_TICK_MS);
-    if (activeEngine !== 'pixel') return;
-    if (Date.now() - lastPointerAt < IDLE_PERCH_MS) return;
-
-    const pets = [...(petGlobals().PixelPets?.pets || [])];
-    const spots = listPerchSpots();
-    if (!pets.length || !spots.length) return;
-
-    const rotation = Math.floor(Date.now() / 5500);
-    pets.forEach((pet, i) => {
-      if (pet.dragging || pet.treat) return;
-      const spot = spots[(i + rotation) % spots.length];
-      pet.playTarget = {
-        x: spot.x,
-        y: spot.y,
-        stop: spot.stop,
-        webosPerch: true,
-      };
-    });
-  };
-  tick();
-}
-
-function stopPixel() {
-  stopPerchLoop();
-  clearPixelPets();
+function stopDesk() {
   try {
-    petGlobals().PixelPets?.destroy?.();
+    deskPet?.destroy?.();
   } catch {
     /* ignore */
   }
-  document.querySelector(`script[data-webos-pet="${CSS.escape(PIXEL_SRC)}"]`)?.remove();
+  deskPet = null;
+  document.getElementById('webos-pet-mount')?.replaceChildren();
 }
 
 /**
@@ -335,7 +234,8 @@ function findLatestLive2dRoot() {
       el instanceof HTMLElement &&
       el.style.position === 'fixed' &&
       el.querySelector('canvas') &&
-      !el.id.includes('pixel'),
+      !el.id.includes('pixel') &&
+      !el.classList.contains('webos-pet-mount'),
   );
   return /** @type {HTMLElement | null} */ (candidates[candidates.length - 1] || null);
 }
@@ -368,38 +268,45 @@ function stopLive2d() {
 export async function applyPets(prefs) {
   const gen = ++applyGen;
   const engine = sanitizePetEngine(prefs.petEngine);
-  const pixelId = sanitizePixelPet(prefs.petPixel);
+  const skinId = sanitizePixelPet(prefs.petPixel);
   const liveId = sanitizeLive2dModel(prefs.petLive2d);
 
-  if (engine !== 'pixel') stopPixel();
+  if (engine !== 'desk') stopDesk();
   if (engine !== 'live2d') stopLive2d();
 
   activeEngine = engine;
   if (engine === 'off') return;
 
-  if (engine === 'pixel') {
-    await ensurePixel();
+  if (engine === 'desk') {
+    await ensureDesk();
     if (gen !== applyGen) return;
+    stopDesk();
+    syncDeskTheme();
+    const mount = ensureMount();
     const g = petGlobals();
-    const def = PIXEL_PETS.find((p) => p.id === pixelId) || PIXEL_PETS[0];
+    deskPet = g.DeskSprite.start({
+      mount,
+      desk: true,
+      roam: true,
+      lunch: true,
+      clock: true,
+      scale: 1,
+      accent: themeAccent(),
+      skin: skinId,
+      status: 'idle',
+      messages: {
+        working: 'на связи',
+        done: 'готово ✓',
+        error: 'ой…',
+        seat: 'за работу!',
+      },
+    });
+    if (!deskPet) throw new Error('DeskSprite.start failed');
     try {
-      g.PixelPets?.reset?.();
+      deskPet.say?.('привет!');
     } catch {
       /* ignore */
     }
-    clearPixelPets();
-    const pet = g.PixelPets?.add({
-      type: def.id,
-      color: def.color,
-      size: 'L',
-      speed: 'normal',
-      talk: true,
-    });
-    if (!pet) throw new Error('PixelPets.add failed');
-    g.PixelPets?.setNightSleep?.(false);
-    g.PixelPets?.setLang?.('en');
-    g.PixelPets?.setScroll?.('screen');
-    startPerchLoop();
     return;
   }
 
@@ -431,4 +338,13 @@ export async function applyPets(prefs) {
 
 export function getActivePetEngine() {
   return activeEngine;
+}
+
+/** Optional hook for radio / builds later. */
+export function setDeskStatus(state, label) {
+  try {
+    deskPet?.setStatus?.(state, label);
+  } catch {
+    /* ignore */
+  }
 }

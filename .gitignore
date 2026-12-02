@@ -21,4 +21,4 @@ dist/
 # Keep shipped playable assets and reproducible Rust lockfiles:
 # - games/**/*.wasm (e.g. Dot Catch) — players should not need cargo
 # - games/**/Cargo.lock
-# - vendor/ (MIT pixel-pets, etc.)
+# - vendor/ (MIT desksprite, etc.)

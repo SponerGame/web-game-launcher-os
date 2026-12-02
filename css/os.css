@@ -834,7 +834,26 @@ html.is-shell-immersive .dock {
   margin-left: 4px;
 }
 
-/* Desktop pets sit above windows/dock; Live2D canvas is click-through (grip only). */
+/* DeskSprite mount — bottom-left above the dock */
+.webos-pet-mount {
+  position: absolute;
+  left: 18px;
+  bottom: 78px;
+  z-index: 35;
+  width: max-content;
+  height: max-content;
+  pointer-events: none;
+}
+
+.webos-pet-mount > * {
+  pointer-events: auto;
+}
+
+html.is-shell-immersive .webos-pet-mount {
+  bottom: 18px;
+}
+
+/* Live2D: click-through canvas, drag via grip */
 html .webos-live2d,
 html [id*='live2d'],
 html [class*='oml2d'] {
