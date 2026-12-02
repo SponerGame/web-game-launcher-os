@@ -9,7 +9,7 @@ import {
   switchProfile,
   update,
 } from './state.js';
-import { DESK_SKINS, PET_ENGINES } from './pets.js';
+import { PET_ENGINES } from './pets.js';
 import { THEMES } from './themes.js';
 import { defaultLayout, WIDGETS } from './widgets.js';
 import { openWindow } from './windows.js';
@@ -168,16 +168,7 @@ function buildSettings() {
               `<option value="${escapeAttr(e.id)}"${s.petEngine === e.id ? ' selected' : ''}>${escapeHtml(e.label)}</option>`,
           ).join('')}
         </select>
-        <label class="field" style="margin-top:8px" id="pet-pixel-wrap" ${s.petEngine === 'desk' ? '' : 'hidden'}>
-          <span>Скин</span>
-          <select class="field__input" id="pet-pixel">
-            ${DESK_SKINS.map(
-              (p) =>
-                `<option value="${escapeAttr(p.id)}"${s.petPixel === p.id ? ' selected' : ''}>${escapeHtml(p.label)}</option>`,
-            ).join('')}
-          </select>
-        </label>
-        <p class="app-hint">DeskSprite (MIT): аниме-чиби за CRT-столом — тащи, бросай, сажай обратно; гуляет по столу.</p>
+        <p class="app-hint">Miku из webmeji: ходит по краям экрана, тащи мышкой, лазает. Спрайты — готовый pack из репозитория webmeji.</p>
       </div>
 
       <label class="field">
@@ -273,19 +264,9 @@ function buildSettings() {
       update({ layout: defaultLayout() });
     });
 
-    const syncPetWraps = (engine) => {
-      const pixelWrap = root.querySelector('#pet-pixel-wrap');
-      if (pixelWrap instanceof HTMLElement) pixelWrap.hidden = engine !== 'desk';
-    };
-
     root.querySelector('#pet-engine')?.addEventListener('change', (e) => {
       const t = /** @type {HTMLSelectElement} */ (e.target);
       update({ petEngine: t.value });
-      syncPetWraps(t.value);
-    });
-    root.querySelector('#pet-pixel')?.addEventListener('change', (e) => {
-      const t = /** @type {HTMLSelectElement} */ (e.target);
-      update({ petPixel: t.value });
     });
 
     root.querySelector('#set-radius')?.addEventListener('input', (e) => {

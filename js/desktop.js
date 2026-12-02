@@ -9,7 +9,7 @@ import {
   subscribeRadio,
   toggle,
 } from './radio.js';
-import { applyPets, syncDeskTheme } from './pets.js';
+import { applyPets } from './pets.js';
 import { applyRadii } from './radii.js';
 import { getState, subscribe, update } from './state.js';
 import { applyTheme } from './themes.js';
@@ -53,7 +53,6 @@ export function bootDesktop() {
   subscribe((s) => {
     applyTheme(s.theme);
     applyRadii(s.radius);
-    syncDeskTheme();
     applyWidgets(s.widgets, s.layout);
     syncWidgetEditMode(s.widgetEdit);
     applyBrightness(s.brightness);
@@ -110,12 +109,11 @@ function syncWidgetEditMode(on) {
  * @param {ReturnType<typeof getState>} s
  */
 function syncPets(s) {
-  const key = `${s.petEngine}|${s.petPixel}`;
+  const key = `${s.petEngine}`;
   if (key === lastPetKey) return;
   lastPetKey = key;
   void applyPets({
     petEngine: s.petEngine,
-    petPixel: s.petPixel,
   }).catch((err) => {
     console.error(err);
     toast('питомец · не удалось загрузить');

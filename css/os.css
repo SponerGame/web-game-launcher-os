@@ -834,23 +834,9 @@ html.is-shell-immersive .dock {
   margin-left: 4px;
 }
 
-/* DeskSprite mount — bottom-left above the dock */
-.webos-pet-mount {
-  position: absolute;
-  left: 18px;
-  bottom: 78px;
-  z-index: 35;
-  width: max-content;
-  height: max-content;
-  pointer-events: none;
-}
-
-.webos-pet-mount > * {
-  pointer-events: auto;
-}
-
-html.is-shell-immersive .webos-pet-mount {
-  bottom: 18px;
+/* webmeji Miku above windows/dock */
+.webmeji-container {
+  z-index: 45 !important;
 }
 
 #toast-host {
