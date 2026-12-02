@@ -9,7 +9,7 @@ import {
   switchProfile,
   update,
 } from './state.js';
-import { DESK_SKINS, LIVE2D_MODELS, PET_ENGINES } from './pets.js';
+import { DESK_SKINS, PET_ENGINES } from './pets.js';
 import { THEMES } from './themes.js';
 import { defaultLayout, WIDGETS } from './widgets.js';
 import { openWindow } from './windows.js';
@@ -177,16 +177,7 @@ function buildSettings() {
             ).join('')}
           </select>
         </label>
-        <label class="field" style="margin-top:8px" id="pet-live2d-wrap" ${s.petEngine === 'live2d' ? '' : 'hidden'}>
-          <span>Live2D модель</span>
-          <select class="field__input" id="pet-live2d">
-            ${LIVE2D_MODELS.map(
-              (m) =>
-                `<option value="${escapeAttr(m.id)}"${s.petLive2d === m.id ? ' selected' : ''}>${escapeHtml(m.label)}</option>`,
-            ).join('')}
-          </select>
-        </label>
-        <p class="app-hint">DeskSprite (MIT): тащи/бросай, сажай обратно за CRT-стол, гуляет по столу. Live2D: глаза за курсором, клики сквозь кота, перенос — ⠿.</p>
+        <p class="app-hint">DeskSprite (MIT): тащи/бросай, сажай за CRT-стол, гуляет по рабочему столу.</p>
       </div>
 
       <label class="field">
@@ -284,9 +275,7 @@ function buildSettings() {
 
     const syncPetWraps = (engine) => {
       const pixelWrap = root.querySelector('#pet-pixel-wrap');
-      const liveWrap = root.querySelector('#pet-live2d-wrap');
       if (pixelWrap instanceof HTMLElement) pixelWrap.hidden = engine !== 'desk';
-      if (liveWrap instanceof HTMLElement) liveWrap.hidden = engine !== 'live2d';
     };
 
     root.querySelector('#pet-engine')?.addEventListener('change', (e) => {
@@ -297,10 +286,6 @@ function buildSettings() {
     root.querySelector('#pet-pixel')?.addEventListener('change', (e) => {
       const t = /** @type {HTMLSelectElement} */ (e.target);
       update({ petPixel: t.value });
-    });
-    root.querySelector('#pet-live2d')?.addEventListener('change', (e) => {
-      const t = /** @type {HTMLSelectElement} */ (e.target);
-      update({ petLive2d: t.value });
     });
 
     root.querySelector('#set-radius')?.addEventListener('input', (e) => {

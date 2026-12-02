@@ -1,8 +1,4 @@
-import {
-  sanitizeLive2dModel,
-  sanitizePetEngine,
-  sanitizePixelPet,
-} from './pets.js';
+import { sanitizePetEngine, sanitizePixelPet } from './pets.js';
 import { RADIUS_SCALE_DEFAULT, RADIUS_SCALE_MAX, RADIUS_SCALE_MIN } from './radii.js';
 import { THEME_IDS } from './themes.js';
 import { defaultLayout, defaultWidgets, sanitizeLayout, sanitizeWidgets } from './widgets.js';
@@ -21,7 +17,6 @@ export const DEFAULT_PROFILE = 'гость';
  *   layout: Record<string, { x: number, y: number }>,
  *   petEngine: string,
  *   petPixel: string,
- *   petLive2d: string,
  *   notes: string,
  *   points: number,
  *   achievements: { id: string, title: string, at: string }[],
@@ -57,7 +52,6 @@ function baseProfile() {
     layout: defaultLayout(),
     petEngine: 'desk',
     petPixel: 'cat',
-    petLive2d: 'cat-black',
     notes: '',
     points: 0,
     achievements: [],
@@ -154,7 +148,6 @@ function sanitizeProfile(raw) {
     layout: sanitizeLayout(raw.layout),
     petEngine: raw.petEngine == null ? 'desk' : sanitizePetEngine(raw.petEngine),
     petPixel: sanitizePixelPet(raw.petPixel),
-    petLive2d: sanitizeLive2dModel(raw.petLive2d),
     notes: String(raw.notes || '').slice(0, 20000),
     points: Number.isFinite(points) ? Math.max(0, Math.floor(points)) : 0,
     achievements: Array.isArray(raw.achievements)

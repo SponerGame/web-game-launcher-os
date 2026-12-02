@@ -110,13 +110,12 @@ function syncWidgetEditMode(on) {
  * @param {ReturnType<typeof getState>} s
  */
 function syncPets(s) {
-  const key = `${s.petEngine}|${s.petPixel}|${s.petLive2d}`;
+  const key = `${s.petEngine}|${s.petPixel}`;
   if (key === lastPetKey) return;
   lastPetKey = key;
   void applyPets({
     petEngine: s.petEngine,
     petPixel: s.petPixel,
-    petLive2d: s.petLive2d,
   }).catch((err) => {
     console.error(err);
     toast('питомец · не удалось загрузить');
