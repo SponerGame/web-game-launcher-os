@@ -834,8 +834,9 @@ html.is-shell-immersive .dock {
   margin-left: 4px;
 }
 
-/* webmeji Miku above windows/dock */
-.webmeji-container {
+/* webmeji Miku / oneko above windows/dock */
+.webmeji-container,
+#oneko {
   z-index: 45 !important;
 }
 

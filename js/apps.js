@@ -9,7 +9,7 @@ import {
   switchProfile,
   update,
 } from './state.js';
-import { PET_ENGINES } from './pets.js';
+import { ONEKO_SKINS, PET_ENGINES } from './pets.js';
 import { THEMES } from './themes.js';
 import { defaultLayout, WIDGETS } from './widgets.js';
 import { openWindow } from './windows.js';
@@ -168,7 +168,16 @@ function buildSettings() {
               `<option value="${escapeAttr(e.id)}"${s.petEngine === e.id ? ' selected' : ''}>${escapeHtml(e.label)}</option>`,
           ).join('')}
         </select>
-        <p class="app-hint">Miku из webmeji: ходит по краям экрана, тащи мышкой, лазает. Спрайты — готовый pack из репозитория webmeji.</p>
+        <label class="field" style="margin-top:8px" id="pet-oneko-wrap" ${s.petEngine === 'oneko' ? '' : 'hidden'}>
+          <span>Скин oneko</span>
+          <select class="field__input" id="pet-pixel">
+            ${ONEKO_SKINS.map(
+              (p) =>
+                `<option value="${escapeAttr(p.id)}"${s.petPixel === p.id ? ' selected' : ''}>${escapeHtml(p.label)}</option>`,
+            ).join('')}
+          </select>
+        </label>
+        <p class="app-hint">Miku (webmeji): лазает по краям, тащи мышкой. oneko.js: питомец за курсором (Neko / Sakura / Tomoyo).</p>
       </div>
 
       <label class="field">
@@ -264,9 +273,18 @@ function buildSettings() {
       update({ layout: defaultLayout() });
     });
 
+    const syncPetWraps = (engine) => {
+      const wrap = root.querySelector('#pet-oneko-wrap');
+      if (wrap instanceof HTMLElement) wrap.hidden = engine !== 'oneko';
+    };
     root.querySelector('#pet-engine')?.addEventListener('change', (e) => {
       const t = /** @type {HTMLSelectElement} */ (e.target);
       update({ petEngine: t.value });
+      syncPetWraps(t.value);
+    });
+    root.querySelector('#pet-pixel')?.addEventListener('change', (e) => {
+      const t = /** @type {HTMLSelectElement} */ (e.target);
+      update({ petPixel: t.value });
     });
 
     root.querySelector('#set-radius')?.addEventListener('input', (e) => {

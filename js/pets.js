@@ -1,11 +1,20 @@
 /**
- * Desktop companion: webmeji Hatsune Miku (drag, walk, climb edges).
- * Sprites from https://github.com/lars-rooij/webmeji/tree/main/miku
+ * Desktop companions:
+ * - miku: webmeji Hatsune Miku (drag / climb edges)
+ * - oneko: adryd325/oneko.js cursor follower (+ sakura/tomoyo skins)
  */
 
 export const PET_ENGINES = [
   { id: 'off', label: 'Выкл' },
   { id: 'miku', label: 'Miku (webmeji)' },
+  { id: 'oneko', label: 'oneko.js' },
+];
+
+/** Skins for the oneko engine only. */
+export const ONEKO_SKINS = [
+  { id: 'neko', label: 'Neko', file: 'oneko.gif' },
+  { id: 'sakura', label: 'Sakura', file: 'sakura.gif' },
+  { id: 'tomoyo', label: 'Tomoyo', file: 'tomoyo.gif' },
 ];
 
 const WEBMEJI_BASE = new URL('../vendor/webmeji/', import.meta.url);
@@ -13,10 +22,15 @@ const WEBMEJI_JS = new URL('webmeji.js', WEBMEJI_BASE).href;
 const WEBMEJI_CSS = new URL('webmeji.css', WEBMEJI_BASE).href;
 const MIKU_DIR = new URL('miku/', WEBMEJI_BASE).href;
 
-/** @type {'off' | 'miku'} */
+const ONEKO_BASE = new URL('../vendor/oneko/', import.meta.url);
+const ONEKO_JS = new URL('oneko.js', ONEKO_BASE).href;
+
+/** @type {'off' | 'miku' | 'oneko'} */
 let activeEngine = 'off';
 let applyGen = 0;
 let cssReady = false;
+/** @type {string | null} */
+let onekoScriptSrc = null;
 
 function petGlobals() {
   return /** @type {any} */ (globalThis);
@@ -24,21 +38,25 @@ function petGlobals() {
 
 /**
  * @param {unknown} value
- * @returns {'off' | 'miku'}
+ * @returns {'off' | 'miku' | 'oneko'}
  */
 export function sanitizePetEngine(value) {
   let id = String(value || 'off');
   if (id === 'pixel' || id === 'desk' || id === 'live2d') id = 'miku';
-  return PET_ENGINES.some((e) => e.id === id) ? /** @type {'off' | 'miku'} */ (id) : 'off';
-}
-
-/** Kept so older state imports keep working; unused for webmeji. */
-export function sanitizePixelPet(value) {
-  return String(value || 'miku');
+  return PET_ENGINES.some((e) => e.id === id) ? /** @type {'off' | 'miku' | 'oneko'} */ (id) : 'off';
 }
 
 /**
- * Prefix every sprite path in a webmeji config with the vendored miku folder.
+ * @param {unknown} value
+ */
+export function sanitizePixelPet(value) {
+  const id = String(value || 'sakura');
+  if (ONEKO_SKINS.some((s) => s.id === id)) return id;
+  if (id === 'miku' || id === 'anime-girl' || id === 'cat' || id === 'blue-boy') return 'sakura';
+  return 'sakura';
+}
+
+/**
  * @param {Record<string, any>} config
  */
 function withMikuPaths(config) {
@@ -179,23 +197,25 @@ function ensureCss() {
 
 /**
  * @param {string} src
+ * @param {{ forceReload?: boolean, beforeAppend?: (el: HTMLScriptElement) => void }} [opts]
  */
-function loadScript(src) {
+function loadScript(src, opts = {}) {
   return new Promise((resolve, reject) => {
     const existing = document.querySelector(`script[data-webos-pet="${CSS.escape(src)}"]`);
-    if (existing && petGlobals().Webmeji?.start) {
+    if (existing && !opts.forceReload) {
       resolve();
       return;
     }
     existing?.remove();
     const el = document.createElement('script');
-    el.src = src;
+    el.src = opts.forceReload ? `${src}${src.includes('?') ? '&' : '?'}t=${Date.now()}` : src;
     el.async = true;
     el.dataset.webosPet = src;
+    opts.beforeAppend?.(el);
     el.onload = () => resolve();
     el.onerror = () => {
       el.remove();
-      reject(new Error(`webmeji script failed: ${src}`));
+      reject(new Error(`pet script failed: ${src}`));
     };
     document.head.appendChild(el);
   });
@@ -216,11 +236,38 @@ function stopMiku() {
     /* ignore */
   }
   document.querySelectorAll('.webmeji-container').forEach((el) => el.remove());
-  document.getElementById('webos-pet-mount')?.remove();
 }
 
-/** No-op theme hook (DeskSprite leftover). */
-export function syncDeskTheme() {}
+function stopOneko() {
+  document.getElementById('oneko')?.remove();
+  if (onekoScriptSrc) {
+    document.querySelector(`script[data-webos-pet="${CSS.escape(onekoScriptSrc)}"]`)?.remove();
+  }
+  document.querySelectorAll('script[data-webos-pet*="oneko.js"]').forEach((el) => el.remove());
+  onekoScriptSrc = null;
+  try {
+    delete petGlobals().__WEBOS_ONEKO_CAT__;
+  } catch {
+    petGlobals().__WEBOS_ONEKO_CAT__ = undefined;
+  }
+}
+
+/**
+ * @param {string} skinId
+ */
+async function startOneko(skinId) {
+  stopOneko();
+  const skin = ONEKO_SKINS.find((s) => s.id === skinId) || ONEKO_SKINS[0];
+  const catUrl = new URL(skin.file, ONEKO_BASE).href;
+  const g = petGlobals();
+  g.__WEBOS_ONEKO_CAT__ = catUrl;
+  g.__WEBOS_ONEKO_PERSIST__ = false;
+  onekoScriptSrc = ONEKO_JS;
+  await loadScript(ONEKO_JS, { forceReload: true });
+  if (!document.getElementById('oneko')) {
+    throw new Error('oneko element missing after load');
+  }
+}
 
 /**
  * @param {{ petEngine: string, petPixel?: string }} prefs
@@ -228,29 +275,37 @@ export function syncDeskTheme() {}
 export async function applyPets(prefs) {
   const gen = ++applyGen;
   const engine = sanitizePetEngine(prefs.petEngine);
+  const skinId = sanitizePixelPet(prefs.petPixel);
 
-  // Drop leftovers from older pet engines.
   document.querySelectorAll('.webos-live2d, #pixel-pets, #webos-pet-mount').forEach((el) => el.remove());
   document.querySelectorAll('.desksprite-desk, .desksprite-free, .desksprite-bubble').forEach((el) => el.remove());
 
-  if (engine !== 'miku') {
-    stopMiku();
-    activeEngine = 'off';
+  if (engine !== 'miku') stopMiku();
+  if (engine !== 'oneko') stopOneko();
+
+  activeEngine = engine;
+  if (engine === 'off') return;
+
+  if (engine === 'miku') {
+    await ensureWebmeji();
+    if (gen !== applyGen) return;
+    const g = petGlobals();
+    g.SPAWNING = [{ id: 'webos-miku', config: 'MIKU_CONFIG' }];
+    g.MIKU_CONFIG = mikuConfig();
+    await g.Webmeji.start();
+    if (gen !== applyGen) {
+      stopMiku();
+      return;
+    }
     return;
   }
 
-  await ensureWebmeji();
-  if (gen !== applyGen) return;
-
-  const g = petGlobals();
-  g.SPAWNING = [{ id: 'webos-miku', config: 'MIKU_CONFIG' }];
-  g.MIKU_CONFIG = mikuConfig();
-  await g.Webmeji.start();
-  if (gen !== applyGen) {
-    stopMiku();
-    return;
+  if (engine === 'oneko') {
+    await startOneko(skinId);
+    if (gen !== applyGen) {
+      stopOneko();
+    }
   }
-  activeEngine = 'miku';
 }
 
 export function getActivePetEngine() {
