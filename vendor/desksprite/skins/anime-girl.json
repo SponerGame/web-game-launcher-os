@@ -1,0 +1,133 @@
+{
+  "name": "anime-girl",
+  "author": "webos",
+  "palette": {
+    ".": null,
+    "H": "#5A1A4A",
+    "h": "#C44A9A",
+    "P": "#FF8FD0",
+    "S": "#FFD4C2",
+    "s": "#E8A890",
+    "e": "#2A1840",
+    "W": "#FFF8FC",
+    "A": "#FF8AA8",
+    "D": "#7B5CFF",
+    "d": "#5540C8",
+    "R": "#FF5A9A",
+    "r": "#D04078",
+    "L": "#F0E8FF",
+    "B": "#3A2048",
+    "o": "#FFFFFF"
+  },
+  "size": { "w": 14, "h": 14 },
+  "anchor": { "x": 7, "y": 14 },
+  "traits": {
+    "walkSpeed": 1.15,
+    "messages": {
+      "working": "сек~",
+      "done": "готово ♡",
+      "error": "ээм…",
+      "seat": "я тут!"
+    }
+  },
+  "frames": {
+    "idle": [
+      "...hHHHHHHh...",
+      "..HhPPPPPPhH..",
+      ".HhPSSSSSSPhH.",
+      ".HhSeWeWeSShH.",
+      ".HhSSSsSSSShH.",
+      ".HhSSASASSSH..",
+      "..HhSSSSSSh...",
+      "...WRRrRRW....",
+      "..DDDRRrRDDD..",
+      "..dDDDRRDDDd..",
+      "..dDDDDDDDDd..",
+      "..dDDDDDDDDd..",
+      "...LL....LL...",
+      "...BB....BB..."
+    ],
+    "held": [
+      "...hHHHHHHh...",
+      "P.HhPPPPPPhHP.",
+      "PHhPSSSSSSPhHP",
+      ".HhSoWoWoSShH.",
+      ".HhSSSsSSSShH.",
+      ".HhSSeeseSSH..",
+      "..HhSSSSSSh...",
+      "...WRRrRRW....",
+      "..DDDRRrRDDD..",
+      "..dDDDRRDDDd..",
+      "..dDDDDDDDDd..",
+      "..dDDDDDDDDd..",
+      "..............",
+      ".............."
+    ],
+    "walk": [
+      [
+        "...hHHHHHHh...",
+        "..HhPPPPPPhH..",
+        ".HhPSSSSSSPhH.",
+        ".HhSeWeWeSShH.",
+        ".HhSSSsSSSShH.",
+        ".HhSSASASSSH..",
+        "..HhSSSSSSh...",
+        "...WRRrRRW....",
+        "..DDDRRrRDDD..",
+        "..dDDDRRDDDd..",
+        "..dDDDDDDDDd..",
+        "..dDDDDDDDDd..",
+        ".........LL...",
+        "...BB....BB..."
+      ],
+      [
+        "...hHHHHHHh...",
+        "..HhPPPPPPhH..",
+        ".HhPSSSSSSPhH.",
+        ".HhSeWeWeSShH.",
+        ".HhSSSsSSSShH.",
+        ".HhSSASASSSH..",
+        "..HhSSSSSSh...",
+        "...WRRrRRW....",
+        "..DDDRRrRDDD..",
+        "..dDDDRRDDDd..",
+        "..dDDDDDDDDd..",
+        "..dDDDDDDDDd..",
+        "...LL.........",
+        "...BB....BB..."
+      ]
+    ],
+    "work": [
+      "...hHHHHHHh...",
+      "..HhPPPPPPhH..",
+      ".HhPSSSSSSPhH.",
+      ".HhSeWeWeSShH.",
+      ".HhSSSsSSSShH.",
+      ".HhSSASASSSH..",
+      "..HhSSSSSSh...",
+      "...WRRrRRW....",
+      "..DDDRRrRDDD..",
+      "..dDDDRRDDDd..",
+      "..dDDDDDDDDd..",
+      "..dDDDDDDDDd..",
+      "...LL....LL...",
+      "...BB....BB..."
+    ],
+    "carry": [
+      "..............",
+      "..............",
+      "..............",
+      "..............",
+      "..............",
+      "..............",
+      "...........AAA",
+      "...........AoA",
+      "...........AoA",
+      "...........AAA",
+      "..............",
+      "..............",
+      "..............",
+      ".............."
+    ]
+  }
+}

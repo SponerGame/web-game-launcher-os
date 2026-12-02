@@ -177,7 +177,7 @@ function buildSettings() {
             ).join('')}
           </select>
         </label>
-        <p class="app-hint">DeskSprite (MIT): тащи/бросай, сажай за CRT-стол, гуляет по рабочему столу.</p>
+        <p class="app-hint">DeskSprite (MIT): аниме-чиби за CRT-столом — тащи, бросай, сажай обратно; гуляет по столу.</p>
       </div>
 
       <label class="field">

@@ -7,13 +7,18 @@ export const PET_ENGINES = [
   { id: 'desk', label: 'DeskSprite' },
 ];
 
-/** Built-in desksprite skins (old pixel-pets ids map to cat). */
+/** DeskSprite skins — anime-girl is custom; others are bundled. */
 export const DESK_SKINS = [
+  { id: 'anime-girl', label: 'Anime Girl' },
   { id: 'cat', label: 'Cat' },
   { id: 'blue-boy', label: 'Blue Boy' },
 ];
 
 const DESK_SRC = new URL('../vendor/desksprite/desksprite.js', import.meta.url).href;
+const ANIME_SKIN_URL = new URL('../vendor/desksprite/skins/anime-girl.json', import.meta.url).href;
+
+/** @type {object | null} */
+let animeSkinCache = null;
 
 /** @type {'off' | 'desk'} */
 let activeEngine = 'off';
@@ -39,9 +44,18 @@ export function sanitizePetEngine(value) {
  * @param {unknown} value
  */
 export function sanitizePixelPet(value) {
-  const id = String(value || 'cat');
+  const id = String(value || 'anime-girl');
   if (DESK_SKINS.some((s) => s.id === id)) return id;
-  return 'cat';
+  return 'anime-girl';
+}
+
+async function resolveSkin(skinId) {
+  if (skinId !== 'anime-girl') return skinId;
+  if (animeSkinCache) return animeSkinCache;
+  const res = await fetch(ANIME_SKIN_URL);
+  if (!res.ok) throw new Error(`anime skin failed: ${res.status}`);
+  animeSkinCache = await res.json();
+  return animeSkinCache;
 }
 
 /**
@@ -145,31 +159,36 @@ export async function applyPets(prefs) {
   if (engine === 'off') return;
 
   await ensureDesk();
+  const skin = await resolveSkin(skinId);
   if (gen !== applyGen) return;
   stopDesk();
   syncDeskTheme();
   const mount = ensureMount();
   const g = petGlobals();
+  const chk = g.DeskSprite.validateSkin?.(skin);
+  if (skinId === 'anime-girl' && chk && !chk.ok) {
+    throw new Error(`anime skin invalid: ${chk.errors?.join(', ')}`);
+  }
   deskPet = g.DeskSprite.start({
     mount,
     desk: true,
     roam: true,
     lunch: true,
     clock: true,
-    scale: 1,
+    scale: 1.25,
     accent: themeAccent(),
-    skin: skinId,
+    skin,
     status: 'idle',
     messages: {
-      working: 'на связи',
-      done: 'готово ✓',
-      error: 'ой…',
-      seat: 'за работу!',
+      working: 'сек~',
+      done: 'готово ♡',
+      error: 'ээм…',
+      seat: 'я тут!',
     },
   });
   if (!deskPet) throw new Error('DeskSprite.start failed');
   try {
-    deskPet.say?.('привет!');
+    deskPet.say?.(skinId === 'anime-girl' ? 'にゃ〜' : 'привет!');
   } catch {
     /* ignore */
   }

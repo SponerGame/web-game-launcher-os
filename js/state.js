@@ -51,7 +51,7 @@ function baseProfile() {
     widgets: defaultWidgets(),
     layout: defaultLayout(),
     petEngine: 'desk',
-    petPixel: 'cat',
+    petPixel: 'anime-girl',
     notes: '',
     points: 0,
     achievements: [],
