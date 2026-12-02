@@ -124,9 +124,9 @@ function buildSettings() {
         </select>
         <div class="profile-actions">
           <input class="field__input" id="profile-name" maxlength="24" value="${escapeAttr(s.profile)}" />
-          <button type="button" class="chip-btn chip-btn--label" id="profile-rename">переименовать</button>
-          <button type="button" class="chip-btn chip-btn--accent" id="profile-create" title="Создать" aria-label="Создать">+</button>
-          <button type="button" class="chip-btn" id="profile-delete" title="Удалить" aria-label="Удалить" ${s.profiles.length <= 1 ? 'disabled' : ''}>×</button>
+          <button type="button" class="profile-btn" id="profile-rename">переименовать</button>
+          <button type="button" class="profile-btn profile-btn--icon is-accent" id="profile-create" title="Создать" aria-label="Создать">+</button>
+          <button type="button" class="profile-btn profile-btn--icon" id="profile-delete" title="Удалить" aria-label="Удалить" ${s.profiles.length <= 1 ? 'disabled' : ''}>×</button>
         </div>
       </div>
 
