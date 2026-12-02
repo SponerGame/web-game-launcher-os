@@ -37,6 +37,7 @@ export function hostSnapshot() {
     theme: s.theme,
     radius: s.radius,
     volume: s.volume,
+    widgets: s.widgets,
     profile: s.profile,
     points: s.points,
     achievements: s.achievements.map((a) => a.id),

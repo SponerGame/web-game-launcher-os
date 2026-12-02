@@ -1,5 +1,6 @@
 import { THEMES } from './themes.js';
 import { getState, subscribe, update } from './state.js';
+import { WIDGETS } from './widgets.js';
 import { openWindow } from './windows.js';
 
 /**
@@ -25,13 +26,13 @@ export const APPS = [
     dock: true,
     kind: 'native',
     width: 420,
-    height: 680,
+    height: 720,
     open: () =>
       openWindow({
         id: 'settings',
         title: 'Настройки',
-        width: 420,
-        height: 680,
+        width: 440,
+        height: 720,
         body: buildSettings(),
       }),
   },
@@ -117,6 +118,11 @@ function buildSettings() {
         <input class="field__range" id="set-radius" type="range" min="0" max="100" value="${s.radius}" />
       </label>
 
+      <div class="field">
+        <span>Виджеты</span>
+        <div class="toggle-grid" id="widget-grid"></div>
+      </div>
+
       <label class="field">
         <span>Громкость <em id="vol-label">${Math.round(s.volume * 100)}%</em></span>
         <input class="field__range" id="set-volume" type="range" min="0" max="100" value="${Math.round(s.volume * 100)}" />
@@ -127,7 +133,7 @@ function buildSettings() {
         <input class="field__range" id="set-brightness" type="range" min="40" max="100" value="${Math.round(s.brightness * 100)}" />
       </label>
 
-      <p class="app-hint">Цвета — из профиля, скругления — общим слайдером. Игры получат тему и radius через postMessage.</p>
+      <p class="app-hint">Окна можно тянуть за угол. Виджеты включаются здесь и сохраняются в профиле.</p>
     `;
 
     const grid = root.querySelector('#theme-grid');
@@ -150,6 +156,28 @@ function buildSettings() {
         `;
         btn.addEventListener('click', () => update({ theme: theme.id }));
         grid.appendChild(btn);
+      }
+    }
+
+    const widgetGrid = root.querySelector('#widget-grid');
+    if (widgetGrid) {
+      for (const widget of WIDGETS) {
+        const label = document.createElement('label');
+        label.className = `widget-toggle${s.widgets[widget.id] !== false ? ' is-on' : ''}`;
+        label.innerHTML = `
+          <input type="checkbox" data-widget-id="${widget.id}" ${s.widgets[widget.id] !== false ? 'checked' : ''} />
+          <span>${escapeHtml(widget.label)}</span>
+        `;
+        label.querySelector('input')?.addEventListener('change', (e) => {
+          const input = /** @type {HTMLInputElement} */ (e.target);
+          update({
+            widgets: {
+              ...getState().widgets,
+              [widget.id]: input.checked,
+            },
+          });
+        });
+        widgetGrid.appendChild(label);
       }
     }
 

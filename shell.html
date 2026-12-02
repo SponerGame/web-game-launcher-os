@@ -4,7 +4,7 @@
 
 <div class="stage">
   <div class="col col--left">
-    <section class="widget widget--media" aria-label="Плеер">
+    <section class="widget widget--media" data-widget="radio" aria-label="Плеер">
       <div class="media__art">♪</div>
       <div class="media__meta">
         <strong id="radio-title">CLIAMP Lofi</strong>
@@ -17,7 +17,7 @@
       </div>
     </section>
 
-    <div class="cluster" aria-label="Часы">
+    <div class="cluster" data-widget="clock" aria-label="Часы">
       <div class="petal">
         <div>
           <div class="petal__value" id="clock-date">--</div>
@@ -32,13 +32,13 @@
       </div>
     </div>
 
-    <div class="pill" aria-label="Погода">
+    <div class="pill" data-widget="weather" aria-label="Погода">
       <span class="pill__icon">☀</span>
       <span>14°</span>
       <span style="color: var(--text-dim); font-weight: 500; font-size: 0.8rem">clear</span>
     </div>
 
-    <div class="shortcut-row">
+    <div class="shortcut-row" data-widget="shortcuts">
       <button type="button" class="shortcut" data-launch="settings" tabindex="0">
         <span class="shortcut__icon">⚙</span>
         <span class="shortcut__label">settings</span>
@@ -59,13 +59,13 @@
   </div>
 
   <div class="col col--right">
-    <section class="widget widget--timer" aria-label="Таймер">
+    <section class="widget widget--timer" data-widget="timer" aria-label="Таймер">
       <div class="timer__label">stopwatch</div>
       <div class="timer__value" id="timer-readout">00:00.00</div>
       <button type="button" class="chip-btn chip-btn--accent" id="btn-timer" style="width: 100%">start</button>
     </section>
 
-    <section class="widget widget--panel" aria-label="Панель">
+    <section class="widget widget--panel" data-widget="panel" aria-label="Панель">
       <div class="panel__temp">14° <small>inside</small></div>
       <div id="profile-chip" class="profile-chip">гость</div>
       <label class="slider-field">

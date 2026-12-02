@@ -150,6 +150,11 @@ export function openWindow(opts) {
       </div>
     </header>
     <div class="os-window__body"></div>
+    <div class="os-window__resizers" aria-hidden="true">
+      <span data-resize="e"></span>
+      <span data-resize="s"></span>
+      <span data-resize="se"></span>
+    </div>
   `;
 
   const body = win.querySelector('.os-window__body');
@@ -183,6 +188,7 @@ export function openWindow(opts) {
   onWindowAnimationEnd(win, () => markReady(win));
 
   enableDrag(win, win.querySelector('[data-drag]'));
+  enableResize(win);
   layer.appendChild(win);
   openWindows.set(opts.id, win);
 
@@ -249,6 +255,79 @@ function enableDrag(win, handle) {
 
   handle.addEventListener('pointerup', end);
   handle.addEventListener('pointercancel', end);
+}
+
+const MIN_W = 280;
+const MIN_H = 180;
+
+/**
+ * @param {HTMLElement} win
+ */
+function enableResize(win) {
+  win.querySelectorAll('[data-resize]').forEach((handle) => {
+    if (!(handle instanceof HTMLElement)) return;
+    let resizing = false;
+    let dir = 'se';
+    let startX = 0;
+    let startY = 0;
+    let startW = 0;
+    let startH = 0;
+    let startL = 0;
+    let startT = 0;
+
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      focusWindow(win.dataset.id || '');
+      resizing = true;
+      dir = handle.dataset.resize || 'se';
+      const rect = win.getBoundingClientRect();
+      startX = e.clientX;
+      startY = e.clientY;
+      startW = rect.width;
+      startH = rect.height;
+      startL = rect.left;
+      startT = rect.top;
+      win.classList.add('is-resizing');
+      handle.setPointerCapture(e.pointerId);
+    });
+
+    handle.addEventListener('pointermove', (e) => {
+      if (!resizing) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      const maxW = window.innerWidth - startL - 12;
+      const maxH = window.innerHeight - startT - 72;
+
+      let nextW = startW;
+      let nextH = startH;
+
+      if (dir.includes('e')) {
+        nextW = Math.min(maxW, Math.max(MIN_W, startW + dx));
+      }
+      if (dir.includes('s')) {
+        nextH = Math.min(maxH, Math.max(MIN_H, startH + dy));
+      }
+
+      win.style.width = `${Math.round(nextW)}px`;
+      win.style.height = `${Math.round(nextH)}px`;
+    });
+
+    const end = (e) => {
+      if (!resizing) return;
+      resizing = false;
+      win.classList.remove('is-resizing');
+      try {
+        handle.releasePointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
+    };
+
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  });
 }
 
 /** @param {string} value */

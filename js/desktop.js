@@ -12,6 +12,7 @@ import {
 import { applyRadii } from './radii.js';
 import { getState, subscribe, update } from './state.js';
 import { applyTheme } from './themes.js';
+import { applyWidgets } from './widgets.js';
 import { focusWindow, isMinimized, isOpen, listOpen, minimizeWindow } from './windows.js';
 
 let timerMs = 0;
@@ -24,6 +25,7 @@ export function bootDesktop() {
   const initial = getState();
   applyTheme(initial.theme);
   applyRadii(initial.radius);
+  applyWidgets(initial.widgets);
   applyBrightness(initial.brightness);
   setRadioVolume(initial.volume);
   renderDock();
@@ -34,6 +36,7 @@ export function bootDesktop() {
   subscribe((s) => {
     applyTheme(s.theme);
     applyRadii(s.radius);
+    applyWidgets(s.widgets);
     applyBrightness(s.brightness);
     setRadioVolume(s.volume);
     syncControlPanel(s);

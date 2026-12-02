@@ -1,5 +1,6 @@
 import { RADIUS_SCALE_DEFAULT, RADIUS_SCALE_MAX, RADIUS_SCALE_MIN } from './radii.js';
 import { THEME_IDS } from './themes.js';
+import { defaultWidgets, sanitizeWidgets } from './widgets.js';
 
 export const SAVE_KEY = 'webos_save';
 
@@ -10,6 +11,7 @@ const base = () => ({
   radius: RADIUS_SCALE_DEFAULT,
   volume: 0.75,
   brightness: 1,
+  widgets: defaultWidgets(),
   notes: '',
   points: 0,
   achievements: [],
@@ -48,6 +50,7 @@ function sanitize(next) {
       : RADIUS_SCALE_DEFAULT,
     volume: Number.isFinite(volume) ? clamp(volume, 0, 1) : 0.75,
     brightness: Number.isFinite(brightness) ? clamp(brightness, 0.4, 1) : 1,
+    widgets: sanitizeWidgets(next.widgets),
     notes: String(next.notes || '').slice(0, 20000),
     points: Number.isFinite(points) ? Math.max(0, Math.floor(points)) : 0,
     achievements: Array.isArray(next.achievements)
