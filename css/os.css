@@ -13,6 +13,7 @@ body {
   color: var(--text);
   background: #0a0e0a;
   -webkit-font-smoothing: antialiased;
+  cursor: var(--cursor-default, default);
 }
 
 button,
@@ -23,9 +24,33 @@ textarea {
 }
 
 button {
-  cursor: pointer;
   border: none;
   background: none;
+}
+
+button,
+.shortcut,
+.dock__btn,
+.game-launch,
+.chip-btn,
+.profile-btn,
+.theme-swatch,
+.widget-toggle,
+.os-window__btn,
+.widget-grip,
+[data-launch] {
+  cursor: var(--cursor-pointer, pointer);
+}
+
+input,
+textarea,
+.notes-area,
+.field__input {
+  cursor: var(--cursor-text, text);
+}
+
+input[type='range'] {
+  cursor: var(--cursor-pointer, pointer);
 }
 
 #desktop {
@@ -34,6 +59,7 @@ button {
   height: 100%;
   isolation: isolate;
   filter: brightness(var(--brightness, 1));
+  cursor: var(--cursor-default, default);
 }
 
 /* Author display:flex/grid otherwise wins over the hidden attribute. */
@@ -89,29 +115,99 @@ button {
   height: 100%;
   padding: 28px 28px 88px;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-auto-rows: 96px;
-  gap: 16px;
-  align-content: start;
+  grid-template-columns: 1fr auto;
+  gap: 20px;
   pointer-events: none;
+  overflow: auto;
 }
 
 .stage > * {
   pointer-events: auto;
-  min-width: 0;
-  min-height: 0;
 }
 
-.stage.is-editing-widgets {
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--text-mute) 18%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--text-mute) 18%, transparent) 1px, transparent 1px);
-  background-size: calc((100% - 80px) / 6) 112px;
-  background-position: 28px 28px;
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-self: start;
+  align-items: flex-start;
 }
 
-.widget,
-.widget-shell {
+.col--left {
+  grid-column: 1;
+  justify-self: stretch;
+  width: auto;
+  max-width: 100%;
+  align-items: flex-start;
+}
+
+.col--right {
+  grid-column: 2;
+  width: min(280px, 34vw);
+  justify-self: end;
+  align-items: stretch;
+}
+
+.col--right .widget,
+.col--right .grid-slot {
+  width: 100%;
+}
+
+.col--left .grid-slot {
+  width: min(280px, 70vw);
+}
+
+.grid-slot {
+  align-self: stretch;
+  min-height: 88px;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+
+/* Invisible hole outside edit mode — keeps the gap, no chrome. */
+.grid-slot:not(.is-edit) {
+  border: none;
+  background: transparent;
+}
+
+.grid-slot.is-edit {
+  pointer-events: auto;
+  border: 2px dashed color-mix(in srgb, var(--text) 55%, transparent);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--surface) 55%, transparent),
+      color-mix(in srgb, var(--surface) 55%, transparent) 6px,
+      color-mix(in srgb, var(--text-mute) 14%, transparent) 6px,
+      color-mix(in srgb, var(--text-mute) 14%, transparent) 12px
+    );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-mute) 20%, transparent);
+}
+
+.grid-slot.is-edit::after {
+  content: '+';
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: color-mix(in srgb, var(--text-mute) 80%, transparent);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.grid-slot.is-edit.is-target,
+.grid-slot.is-edit.is-source {
+  border-color: var(--accent);
+  border-style: solid;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.grid-slot.is-edit.is-target::after,
+.grid-slot.is-edit.is-source::after {
+  color: var(--accent);
+}
+
+.widget {
   position: relative;
   background: var(--surface);
   border: var(--border);
@@ -119,14 +215,17 @@ button {
   box-shadow: var(--shadow);
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
+}
+
+.cluster,
+.pill,
+.shortcut-row {
+  position: relative;
 }
 
 .widget--media {
+  width: min(280px, 70vw);
   padding: 18px 18px 14px;
-  overflow: auto;
 }
 
 .widget-grip {
@@ -140,21 +239,25 @@ button {
   border: var(--border);
   background: var(--surface-strong);
   color: var(--text-dim);
-  display: grid;
+  display: none;
   place-items: center;
   font-size: 0.85rem;
-  cursor: grab;
-  opacity: 0.55;
+  cursor: var(--cursor-grab, grab);
+  opacity: 0.75;
   transition: opacity 0.15s ease, background 0.15s ease;
 }
 
+.stage.is-widget-edit .widget-grip {
+  display: grid;
+}
+
 .widget-grip:hover,
-[data-widget]:hover > .widget-grip {
+.stage.is-widget-edit [data-widget]:hover > .widget-grip {
   opacity: 1;
 }
 
 .widget-grip:active {
-  cursor: grabbing;
+  cursor: var(--cursor-grabbing, grabbing);
 }
 
 [data-widget].is-dragging-widget {
@@ -163,18 +266,9 @@ button {
   pointer-events: none;
 }
 
-.cluster.widget-shell,
-.shortcut-row.widget-shell {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  backdrop-filter: none;
-}
-
 .media__art {
   width: 100%;
   aspect-ratio: 1;
-  max-height: 200px;
   border-radius: var(--radius-md);
   background:
     radial-gradient(circle at 30% 30%, var(--accent-soft), transparent 50%),
@@ -253,8 +347,8 @@ button {
   gap: 12px;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  padding: 8px;
+  justify-content: flex-start;
+  padding: 0;
 }
 
 .petal {
@@ -308,6 +402,11 @@ button {
   gap: 10px;
   padding: 10px 16px;
   border-radius: var(--radius-pill);
+  background: var(--surface);
+  border: var(--border);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(var(--glass-blur));
+  width: fit-content;
   font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: 0.03em;
@@ -323,8 +422,9 @@ button {
   gap: 12px;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  padding: 10px 8px;
+  justify-content: flex-start;
+  padding: 0;
+  margin-top: 8px;
 }
 
 .shortcut {
@@ -542,6 +642,14 @@ button {
   display: none !important;
 }
 
+.os-window.is-maximized {
+  border-radius: var(--radius-md);
+}
+
+.os-window.is-maximized .os-window__resizers {
+  display: none;
+}
+
 .os-window.is-dragging,
 .os-window.is-resizing {
   opacity: 0.96;
@@ -578,12 +686,12 @@ button {
   padding: 10px 12px;
   background: var(--surface-soft);
   border-bottom: var(--border);
-  cursor: grab;
+  cursor: var(--cursor-grab, grab);
   user-select: none;
 }
 
 .os-window__titlebar:active {
-  cursor: grabbing;
+  cursor: var(--cursor-grabbing, grabbing);
 }
 
 .os-window__title {
@@ -676,6 +784,13 @@ button {
   border: var(--border);
   box-shadow: var(--shadow);
   backdrop-filter: blur(var(--glass-blur));
+  transition: transform 0.28s ease, opacity 0.22s ease;
+}
+
+html.is-shell-immersive .dock {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(130%);
 }
 
 .dock__apps {
@@ -718,6 +833,14 @@ button {
   color: var(--text-dim);
   border-left: var(--border);
   margin-left: 4px;
+}
+
+/* Desktop pets (pixel-pets shadow root + Live2D canvas) sit above windows/dock */
+html .webos-pet-layer,
+html [id*='live2d'],
+html [class*='live2d'],
+html [class*='oml2d'] {
+  z-index: 40 !important;
 }
 
 #toast-host {
@@ -973,6 +1096,60 @@ button {
   margin-bottom: 8px;
 }
 
+.game-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.game-launch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: var(--border);
+  background: var(--surface-soft);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+
+.game-launch:hover,
+.game-launch:focus-visible {
+  background: var(--surface-strong);
+  outline: none;
+}
+
+.game-launch__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  border: var(--border);
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.game-launch__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.game-launch__meta strong {
+  font-size: 0.9rem;
+}
+
+.game-launch__meta small {
+  color: var(--text-mute);
+  font-size: 0.72rem;
+}
+
 .stat-pill {
   align-self: flex-start;
   padding: 6px 12px;
@@ -1017,14 +1194,19 @@ button {
 
 @media (max-width: 720px) {
   .stage {
-    padding: 16px 12px 96px;
-    gap: 10px;
-    grid-auto-rows: 72px;
+    grid-template-columns: 1fr;
+    padding: 16px 16px 96px;
   }
 
-  .stage.is-editing-widgets {
-    background-size: calc((100% - 24px) / 6) 82px;
-    background-position: 12px 16px;
+  .col--left,
+  .col--right {
+    grid-column: 1;
+    width: 100%;
+    justify-self: stretch;
+  }
+
+  .widget--media {
+    width: 100%;
   }
 
   .os-window {

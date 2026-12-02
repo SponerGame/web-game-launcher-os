@@ -1,6 +1,8 @@
 let zCounter = 40;
 /** @type {Map<string, HTMLElement>} */
 const openWindows = new Map();
+/** @type {Map<string, { left: string, top: string, width: string, height: string }>} */
+const restoreBoxes = new Map();
 
 /**
  * @param {string} id
@@ -15,6 +17,47 @@ export function isOpen(id) {
 export function isMinimized(id) {
   const win = openWindows.get(id);
   return Boolean(win?.classList.contains('is-minimized') || win?.classList.contains('is-minimizing'));
+}
+
+/**
+ * @param {string} id
+ */
+export function isMaximized(id) {
+  return Boolean(openWindows.get(id)?.classList.contains('is-maximized'));
+}
+
+/**
+ * @param {Window | MessageEventSource | null} source
+ * @returns {HTMLElement | null}
+ */
+export function windowFromFrameSource(source) {
+  if (!source) return null;
+  for (const win of openWindows.values()) {
+    const frame = win.querySelector('iframe');
+    if (frame instanceof HTMLIFrameElement && frame.contentWindow === source) return win;
+  }
+  return null;
+}
+
+/**
+ * Notify game iframe about focus / minimize.
+ * @param {HTMLElement} win
+ * @param {boolean} visible
+ */
+function postVisibility(win, visible) {
+  const frame = win.querySelector('iframe');
+  if (!(frame instanceof HTMLIFrameElement) || !frame.contentWindow) return;
+  frame.contentWindow.postMessage(
+    {
+      source: 'webos-host',
+      type: 'VISIBILITY',
+      visible,
+      focused: win.classList.contains('is-focused'),
+      minimized: win.classList.contains('is-minimized'),
+      maximized: win.classList.contains('is-maximized'),
+    },
+    '*',
+  );
 }
 
 /**
@@ -48,12 +91,143 @@ export function minimizeWindow(id) {
 
   win.classList.remove('is-focused', 'is-restoring', 'is-ready');
   win.classList.add('is-minimizing');
+  postVisibility(win, false);
 
   onWindowAnimationEnd(win, () => {
     win.classList.remove('is-minimizing');
     win.classList.add('is-minimized');
+    syncShellChrome();
     document.dispatchEvent(new CustomEvent('webos:windows', { detail: listOpen() }));
   });
+}
+
+/**
+ * Layout box for maximized windows (dock hidden → fuller height).
+ */
+function maximizedBox() {
+  const pad = 8;
+  return {
+    left: `${pad}px`,
+    top: `${pad}px`,
+    width: `${Math.max(280, window.innerWidth - pad * 2)}px`,
+    height: `${Math.max(180, window.innerHeight - pad * 2)}px`,
+  };
+}
+
+/**
+ * Hide dock while a window is maximized or browser-fullscreen is active.
+ */
+export function syncShellChrome() {
+  const immersive =
+    Boolean(document.fullscreenElement) ||
+    [...openWindows.values()].some(
+      (win) => win.classList.contains('is-maximized') && !win.classList.contains('is-minimized'),
+    );
+  document.documentElement.classList.toggle('is-shell-immersive', immersive);
+}
+
+/**
+ * Fill the desktop. Saves previous box for restore. Hides the dock.
+ * @param {string} id
+ */
+export function maximizeWindow(id) {
+  const win = openWindows.get(id);
+  if (!win || win.classList.contains('is-maximized')) return;
+
+  restoreBoxes.set(id, {
+    left: win.style.left,
+    top: win.style.top,
+    width: win.style.width,
+    height: win.style.height,
+  });
+  win.classList.add('is-maximized');
+  const box = maximizedBox();
+  win.style.left = box.left;
+  win.style.top = box.top;
+  win.style.width = box.width;
+  win.style.height = box.height;
+  syncMaxButton(win);
+  syncShellChrome();
+  postVisibility(win, true);
+  document.dispatchEvent(new CustomEvent('webos:windows', { detail: listOpen() }));
+}
+
+/**
+ * @param {string} id
+ */
+export function restoreWindowSize(id) {
+  const win = openWindows.get(id);
+  if (!win || !win.classList.contains('is-maximized')) return;
+  const box = restoreBoxes.get(id);
+  win.classList.remove('is-maximized');
+  if (box) {
+    win.style.left = box.left;
+    win.style.top = box.top;
+    win.style.width = box.width;
+    win.style.height = box.height;
+  }
+  restoreBoxes.delete(id);
+  syncMaxButton(win);
+  syncShellChrome();
+  postVisibility(win, true);
+  document.dispatchEvent(new CustomEvent('webos:windows', { detail: listOpen() }));
+}
+
+/**
+ * @param {string} id
+ */
+export function toggleMaximize(id) {
+  if (isMaximized(id)) restoreWindowSize(id);
+  else maximizeWindow(id);
+}
+
+/**
+ * Browser Fullscreen API on the game iframe (or the window shell).
+ * Exit is via F / TOGGLE again — not Escape (games-reserved).
+ * @param {string} id
+ */
+export async function requestGameFullscreen(id) {
+  const win = openWindows.get(id);
+  if (!win) return;
+  focusWindow(id);
+  if (!win.classList.contains('is-maximized')) maximizeWindow(id);
+  const frame = win.querySelector('iframe');
+  const target = frame instanceof HTMLIFrameElement ? frame : win;
+  try {
+    if (!document.fullscreenElement) {
+      await target.requestFullscreen?.({ navigationUI: 'hide' });
+    }
+  } catch {
+    /* OS maximize already applied as fallback */
+  }
+  syncShellChrome();
+}
+
+/**
+ * Leave browser fullscreen only (keep OS maximize unless restoreSize).
+ * @param {string} id
+ * @param {{ restoreWindow?: boolean }} [opts]
+ */
+export async function exitGameFullscreen(id, opts = {}) {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+  } catch {
+    /* ignore */
+  }
+  if (opts.restoreWindow && isMaximized(id)) restoreWindowSize(id);
+  syncShellChrome();
+}
+
+/**
+ * @param {HTMLElement} win
+ */
+function syncMaxButton(win) {
+  const btn = win.querySelector('[data-action="max"]');
+  if (!(btn instanceof HTMLElement)) return;
+  const on = win.classList.contains('is-maximized');
+  btn.textContent = on ? '❐' : '□';
+  btn.setAttribute('aria-label', on ? 'Восстановить' : 'На весь экран');
+  btn.title = on ? 'Восстановить' : 'На весь экран';
 }
 
 /**
@@ -77,7 +251,10 @@ export function focusWindow(id) {
   win.style.zIndex = String(zCounter);
   win.classList.add('is-focused');
   for (const [otherId, other] of openWindows) {
-    if (otherId !== id) other.classList.remove('is-focused');
+    if (otherId !== id) {
+      other.classList.remove('is-focused');
+      if (other.querySelector('iframe')) postVisibility(other, !other.classList.contains('is-minimized'));
+    }
   }
   const frame = win.querySelector('iframe');
   if (frame instanceof HTMLIFrameElement) {
@@ -87,6 +264,8 @@ export function focusWindow(id) {
       /* cross-origin safe */
     }
   }
+  postVisibility(win, true);
+  syncShellChrome();
   document.dispatchEvent(new CustomEvent('webos:windows', { detail: listOpen() }));
 }
 
@@ -110,6 +289,7 @@ export function listOpen() {
  *   x?: number,
  *   y?: number,
  *   iframeSrc?: string,
+ *   game?: boolean,
  * }} opts
  */
 export function openWindow(opts) {
@@ -126,6 +306,7 @@ export function openWindow(opts) {
   win.className = 'os-window is-focused';
   win.dataset.id = opts.id;
   win.dataset.title = opts.title;
+  if (opts.game || opts.iframeSrc) win.dataset.game = '1';
   const width = Math.min(opts.width || 420, Math.max(280, window.innerWidth - 24));
   const height = Math.min(opts.height || 320, Math.max(180, window.innerHeight - 96));
   const left =
@@ -145,8 +326,9 @@ export function openWindow(opts) {
     <header class="os-window__titlebar" data-drag>
       <span class="os-window__title">${escapeHtml(opts.title)}</span>
       <div class="os-window__controls">
-        <button type="button" class="os-window__btn" data-action="min" aria-label="Свернуть">–</button>
-        <button type="button" class="os-window__btn" data-action="close" aria-label="Закрыть">×</button>
+        <button type="button" class="os-window__btn" data-action="min" aria-label="Свернуть" title="Свернуть">–</button>
+        <button type="button" class="os-window__btn" data-action="max" aria-label="На весь экран" title="На весь экран">□</button>
+        <button type="button" class="os-window__btn" data-action="close" aria-label="Закрыть" title="Закрыть">×</button>
       </div>
     </header>
     <div class="os-window__body"></div>
@@ -163,7 +345,8 @@ export function openWindow(opts) {
     iframe.src = opts.iframeSrc;
     iframe.title = opts.title;
     iframe.className = 'os-window__frame';
-    iframe.allow = 'autoplay; gamepad; fullscreen';
+    iframe.allow = 'autoplay; gamepad; fullscreen; keyboard-map';
+    iframe.setAttribute('allowfullscreen', '');
     body.appendChild(iframe);
   } else if (typeof opts.body === 'string') {
     body.innerHTML = opts.body;
@@ -183,6 +366,16 @@ export function openWindow(opts) {
     minimizeWindow(opts.id);
   });
 
+  win.querySelector('[data-action="max"]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleMaximize(opts.id);
+  });
+
+  win.querySelector('[data-drag]')?.addEventListener('dblclick', (e) => {
+    if (e.target instanceof HTMLElement && e.target.closest('button')) return;
+    toggleMaximize(opts.id);
+  });
+
   onWindowAnimationEnd(win, () => markReady(win));
 
   enableDrag(win, win.querySelector('[data-drag]'));
@@ -192,6 +385,11 @@ export function openWindow(opts) {
 
   for (const [otherId, other] of openWindows) {
     if (otherId !== opts.id) other.classList.remove('is-focused');
+  }
+
+  if (opts.game || opts.iframeSrc) {
+    // Games open maximized so canvas has room; user can restore via □.
+    maximizeWindow(opts.id);
   }
 
   document.dispatchEvent(new CustomEvent('webos:windows', { detail: listOpen() }));
@@ -204,10 +402,37 @@ export function openWindow(opts) {
 export function closeWindow(id) {
   const win = openWindows.get(id);
   if (!win) return;
+  if (document.fullscreenElement) {
+    const frame = win.querySelector('iframe');
+    if (document.fullscreenElement === win || document.fullscreenElement === frame) {
+      void document.exitFullscreen?.();
+    }
+  }
   win.remove();
   openWindows.delete(id);
+  restoreBoxes.delete(id);
+  syncShellChrome();
   document.dispatchEvent(new CustomEvent('webos:windows', { detail: listOpen() }));
 }
+
+/**
+ * Escape is reserved for games. Leave immersive modes via □ or F.
+ * (Browsers may still exit *browser* fullscreen on Esc — we don't hook it.)
+ */
+window.addEventListener('resize', () => {
+  for (const win of openWindows.values()) {
+    if (!win.classList.contains('is-maximized')) continue;
+    const box = maximizedBox();
+    win.style.left = box.left;
+    win.style.top = box.top;
+    win.style.width = box.width;
+    win.style.height = box.height;
+  }
+});
+
+document.addEventListener('fullscreenchange', () => {
+  syncShellChrome();
+});
 
 /**
  * @param {HTMLElement} win
@@ -222,6 +447,7 @@ function enableDrag(win, handle) {
   handle.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     if (e.target instanceof HTMLElement && e.target.closest('button')) return;
+    if (win.classList.contains('is-maximized')) return;
     dragging = true;
     handle.setPointerCapture(e.pointerId);
     const rect = win.getBoundingClientRect();
@@ -275,6 +501,7 @@ function enableResize(win) {
 
     handle.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
+      if (win.classList.contains('is-maximized')) return;
       e.preventDefault();
       e.stopPropagation();
       focusWindow(win.dataset.id || '');

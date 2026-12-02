@@ -177,5 +177,7 @@ export function applyTheme(id) {
   for (const [key, value] of Object.entries(theme.vars)) {
     root.style.setProperty(key, value);
   }
+  // Lazy: avoid static cycle noise; cursors only need theme vars.
+  void import('./cursors.js').then((m) => m.applyCursors(theme));
   return theme;
 }

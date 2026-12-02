@@ -9,6 +9,7 @@ import {
   subscribeRadio,
   toggle,
 } from './radio.js';
+import { applyPets } from './pets.js';
 import { applyRadii } from './radii.js';
 import { getState, subscribe, update } from './state.js';
 import { applyTheme } from './themes.js';
@@ -26,6 +27,7 @@ let timerRunning = false;
 /** @type {number | null} */
 let timerRaf = null;
 let timerStartedAt = 0;
+let lastPetKey = '';
 
 export function bootDesktop() {
   const initial = getState();
@@ -33,14 +35,17 @@ export function bootDesktop() {
   applyRadii(initial.radius);
   ensureWidgetGrips();
   applyWidgets(initial.widgets, initial.layout);
+  syncWidgetEditMode(initial.widgetEdit);
   applyBrightness(initial.brightness);
   setRadioVolume(initial.volume);
+  syncPets(initial);
   renderDock();
   bindWidgets();
   bindRadio();
   enableWidgetDrag({
     getLayout: () => getState().layout || defaultLayout(),
     getVisibility: () => getState().widgets,
+    isEditing: () => getState().widgetEdit,
     onCommit: (layout) => update({ layout }),
   });
   tickClock();
@@ -49,8 +54,10 @@ export function bootDesktop() {
     applyTheme(s.theme);
     applyRadii(s.radius);
     applyWidgets(s.widgets, s.layout);
+    syncWidgetEditMode(s.widgetEdit);
     applyBrightness(s.brightness);
     setRadioVolume(s.volume);
+    syncPets(s);
     syncControlPanel(s);
     const profileEl = document.getElementById('profile-chip');
     if (profileEl) profileEl.textContent = s.profile;
@@ -84,6 +91,35 @@ function toggleApp(id) {
 
 function applyBrightness(value) {
   document.documentElement.style.setProperty('--brightness', String(value));
+}
+
+/**
+ * @param {boolean} on
+ */
+function syncWidgetEditMode(on) {
+  const stage = document.querySelector('.stage');
+  if (stage instanceof HTMLElement) {
+    stage.classList.toggle('is-widget-edit', Boolean(on));
+  }
+  const s = getState();
+  applyWidgets(s.widgets, s.layout || defaultLayout());
+}
+
+/**
+ * @param {ReturnType<typeof getState>} s
+ */
+function syncPets(s) {
+  const key = `${s.petEngine}|${s.petPixel}|${s.petLive2d}`;
+  if (key === lastPetKey) return;
+  lastPetKey = key;
+  void applyPets({
+    petEngine: s.petEngine,
+    petPixel: s.petPixel,
+    petLive2d: s.petLive2d,
+  }).catch((err) => {
+    console.error(err);
+    toast('питомец · не удалось загрузить');
+  });
 }
 
 function renderDock() {

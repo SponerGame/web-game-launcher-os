@@ -1,0 +1,213 @@
+/**
+ * Desktop companions for WebOS:
+ * - pixel: MIT pixel-pets (chibi / anime sprites, drag & throw)
+ * - live2d: l2d-widget CDN + free demo models
+ */
+
+export const PET_ENGINES = [
+  { id: 'off', label: 'Выкл' },
+  { id: 'pixel', label: 'Pixel Pets (чиби)' },
+  { id: 'live2d', label: 'Live2D' },
+];
+
+/** @type {{ id: string, label: string, color: string }[]} */
+export const PIXEL_PETS = [
+  { id: 'magical-girl', label: 'Magical Girl', color: 'pink' },
+  { id: 'neko-girl', label: 'Neko Girl', color: 'orange' },
+  { id: 'little-witch', label: 'Little Witch', color: 'purple' },
+  { id: 'kitsune', label: 'Kitsune', color: 'white' },
+  { id: 'shrine-maiden', label: 'Shrine Maiden', color: 'classic' },
+  { id: 'student', label: 'Student', color: 'navy' },
+  { id: 'dragon-princess', label: 'Dragon Princess', color: 'red' },
+  { id: 'cat', label: 'Cat', color: 'orange' },
+  { id: 'corgi', label: 'Corgi', color: 'red' },
+];
+
+/** @type {{ id: string, label: string, path: string }[]} */
+export const LIVE2D_MODELS = [
+  {
+    id: 'cat-black',
+    label: 'Cat Black (демо)',
+    path: 'https://model.hacxy.cn/cat-black/model.json',
+  },
+  {
+    id: 'cat-white',
+    label: 'Cat White (демо)',
+    path: 'https://model.hacxy.cn/cat-white/model.json',
+  },
+];
+
+const PIXEL_SRC = './vendor/pixel-pets/pets.min.js';
+const LIVE2D_SRC = 'https://unpkg.com/l2d-widget/dist/index.min.js';
+
+/** @type {'off' | 'pixel' | 'live2d'} */
+let activeEngine = 'off';
+/** @type {{ destroy?: () => void } | null} */
+let live2dWidget = null;
+let pixelLoaded = false;
+let live2dLoaded = false;
+let applyGen = 0;
+
+/**
+ * @returns {{
+ *   PixelPets?: {
+ *     add: (opts: object) => void,
+ *     destroy: () => void,
+ *     reset?: () => void,
+ *     setNightSleep?: (on: boolean) => void,
+ *     setLang?: (lang: string) => void,
+ *   },
+ *   L2D_WIDGET?: { createWidget: (opts: object) => { destroy?: () => void } },
+ * }}
+ */
+function petGlobals() {
+  return /** @type {any} */ (globalThis);
+}
+
+/**
+ * @param {unknown} value
+ * @returns {'off' | 'pixel' | 'live2d'}
+ */
+export function sanitizePetEngine(value) {
+  const id = String(value || 'off');
+  return PET_ENGINES.some((e) => e.id === id) ? /** @type {'off' | 'pixel' | 'live2d'} */ (id) : 'off';
+}
+
+/**
+ * @param {unknown} value
+ */
+export function sanitizePixelPet(value) {
+  const id = String(value || 'magical-girl');
+  return PIXEL_PETS.some((p) => p.id === id) ? id : 'magical-girl';
+}
+
+/**
+ * @param {unknown} value
+ */
+export function sanitizeLive2dModel(value) {
+  const id = String(value || 'cat-black');
+  return LIVE2D_MODELS.some((m) => m.id === id) ? id : 'cat-black';
+}
+
+/**
+ * @param {string} src
+ */
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[data-webos-pet="${CSS.escape(src)}"]`);
+    if (existing) {
+      resolve();
+      return;
+    }
+    const el = document.createElement('script');
+    el.src = src;
+    el.async = true;
+    el.dataset.webosPet = src;
+    el.onload = () => resolve();
+    el.onerror = () => reject(new Error(`pet script failed: ${src}`));
+    document.head.appendChild(el);
+  });
+}
+
+async function ensurePixel() {
+  const g = petGlobals();
+  if (pixelLoaded && g.PixelPets) return;
+  await loadScript(PIXEL_SRC);
+  pixelLoaded = true;
+  if (!g.PixelPets) throw new Error('PixelPets global missing');
+}
+
+async function ensureLive2d() {
+  const g = petGlobals();
+  if (live2dLoaded && g.L2D_WIDGET) return;
+  await loadScript(LIVE2D_SRC);
+  live2dLoaded = true;
+  if (!g.L2D_WIDGET?.createWidget) throw new Error('L2D_WIDGET missing');
+}
+
+function stopPixel() {
+  try {
+    petGlobals().PixelPets?.destroy?.();
+  } catch {
+    /* ignore */
+  }
+}
+
+function stopLive2d() {
+  try {
+    live2dWidget?.destroy?.();
+  } catch {
+    /* ignore */
+  }
+  live2dWidget = null;
+}
+
+/**
+ * @param {{
+ *   petEngine: string,
+ *   petPixel: string,
+ *   petLive2d: string,
+ * }} prefs
+ */
+export async function applyPets(prefs) {
+  const gen = ++applyGen;
+  const engine = sanitizePetEngine(prefs.petEngine);
+  const pixelId = sanitizePixelPet(prefs.petPixel);
+  const liveId = sanitizeLive2dModel(prefs.petLive2d);
+
+  if (engine !== 'pixel') stopPixel();
+  if (engine !== 'live2d') stopLive2d();
+
+  activeEngine = engine;
+  if (engine === 'off') return;
+
+  if (engine === 'pixel') {
+    await ensurePixel();
+    if (gen !== applyGen) return;
+    const g = petGlobals();
+    const def = PIXEL_PETS.find((p) => p.id === pixelId) || PIXEL_PETS[0];
+    try {
+      g.PixelPets?.reset?.();
+    } catch {
+      /* ignore */
+    }
+    stopPixel();
+    g.PixelPets?.add({
+      type: def.id,
+      color: def.color,
+      size: 'L',
+      speed: 'normal',
+      talk: true,
+    });
+    g.PixelPets?.setNightSleep?.(false);
+    g.PixelPets?.setLang?.('en');
+    g.PixelPets?.setScroll?.('screen');
+    return;
+  }
+
+  if (engine === 'live2d') {
+    await ensureLive2d();
+    if (gen !== applyGen) return;
+    stopLive2d();
+    const g = petGlobals();
+    const model = LIVE2D_MODELS.find((m) => m.id === liveId) || LIVE2D_MODELS[0];
+    live2dWidget = g.L2D_WIDGET.createWidget({
+      model: {
+        path: model.path,
+        tips: {
+          welcomeMessage: ['мяу~', 'я тут'],
+          messages: ['поиграй со мной', 'не забудь сохранить', 'радио качает'],
+          duration: 3200,
+          interval: 12000,
+        },
+      },
+      position: 'bottom-right',
+      size: 280,
+      transitionType: 'fade',
+    });
+  }
+}
+
+export function getActivePetEngine() {
+  return activeEngine;
+}

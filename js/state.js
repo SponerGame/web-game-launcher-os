@@ -1,3 +1,8 @@
+import {
+  sanitizeLive2dModel,
+  sanitizePetEngine,
+  sanitizePixelPet,
+} from './pets.js';
 import { RADIUS_SCALE_DEFAULT, RADIUS_SCALE_MAX, RADIUS_SCALE_MIN } from './radii.js';
 import { THEME_IDS } from './themes.js';
 import { defaultLayout, defaultWidgets, sanitizeLayout, sanitizeWidgets } from './widgets.js';
@@ -14,6 +19,9 @@ export const DEFAULT_PROFILE = 'гость';
  *   timezone: string,
  *   widgets: Record<string, boolean>,
  *   layout: Record<string, { x: number, y: number }>,
+ *   petEngine: string,
+ *   petPixel: string,
+ *   petLive2d: string,
  *   notes: string,
  *   points: number,
  *   achievements: { id: string, title: string, at: string }[],
@@ -31,8 +39,11 @@ export const DEFAULT_PROFILE = 'гость';
 
 /**
  * Flattened view used by the rest of the OS.
- * @typedef {ProfileData & { profile: string, profiles: string[] }} AppState
+ * @typedef {ProfileData & { profile: string, profiles: string[], widgetEdit: boolean }} AppState
  */
+
+/** Session-only: rearrange widgets. Not persisted. */
+let widgetEdit = false;
 
 /** @returns {ProfileData} */
 function baseProfile() {
@@ -44,6 +55,9 @@ function baseProfile() {
     timezone: 'local',
     widgets: defaultWidgets(),
     layout: defaultLayout(),
+    petEngine: 'pixel',
+    petPixel: 'magical-girl',
+    petLive2d: 'cat-black',
     notes: '',
     points: 0,
     achievements: [],
@@ -138,6 +152,9 @@ function sanitizeProfile(raw) {
     timezone: sanitizeTimezone(raw.timezone),
     widgets: sanitizeWidgets(raw.widgets),
     layout: sanitizeLayout(raw.layout),
+    petEngine: raw.petEngine == null ? 'pixel' : sanitizePetEngine(raw.petEngine),
+    petPixel: sanitizePixelPet(raw.petPixel),
+    petLive2d: sanitizeLive2dModel(raw.petLive2d),
     notes: String(raw.notes || '').slice(0, 20000),
     points: Number.isFinite(points) ? Math.max(0, Math.floor(points)) : 0,
     achievements: Array.isArray(raw.achievements)
@@ -224,8 +241,19 @@ export function getState() {
   return {
     profile: store.activeProfile,
     profiles: Object.keys(store.profiles).sort((a, b) => a.localeCompare(b, 'ru')),
+    widgetEdit,
     ...data,
   };
+}
+
+/**
+ * Toggle widget rearrange mode (session-only).
+ * @param {boolean} on
+ */
+export function setWidgetEdit(on) {
+  widgetEdit = Boolean(on);
+  emit();
+  return getState();
 }
 
 /**
@@ -233,19 +261,22 @@ export function getState() {
  * @param {Partial<ProfileData> & { profile?: string }} patch
  */
 export function update(patch) {
+  const { widgetEdit: _editIgnored, ...profilePatch } = /** @type {typeof patch & { widgetEdit?: boolean }} */ (
+    patch
+  );
   if (patch.profile != null) {
     const name = normalizeProfileName(patch.profile);
     if (!store.profiles[name]) {
       store.profiles[name] = baseProfile();
     }
     store.activeProfile = name;
-    const { profile: _ignored, ...rest } = patch;
+    const { profile: _ignored, ...rest } = profilePatch;
     if (Object.keys(rest).length) {
       store.profiles[name] = sanitizeProfile({ ...store.profiles[name], ...rest });
     }
-  } else {
+  } else if (Object.keys(profilePatch).length) {
     const current = activeData();
-    store.profiles[store.activeProfile] = sanitizeProfile({ ...current, ...patch });
+    store.profiles[store.activeProfile] = sanitizeProfile({ ...current, ...profilePatch });
   }
   persist();
   emit();

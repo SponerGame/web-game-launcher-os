@@ -4,10 +4,12 @@ import {
   getState,
   listTimezones,
   renameProfile,
+  setWidgetEdit,
   subscribe,
   switchProfile,
   update,
 } from './state.js';
+import { LIVE2D_MODELS, PET_ENGINES, PIXEL_PETS } from './pets.js';
 import { THEMES } from './themes.js';
 import { defaultLayout, WIDGETS } from './widgets.js';
 import { openWindow } from './windows.js';
@@ -150,8 +152,41 @@ function buildSettings() {
       <div class="field">
         <span>Виджеты</span>
         <div class="toggle-grid" id="widget-grid"></div>
+        <label class="widget-toggle${s.widgetEdit ? ' is-on' : ''}" style="margin-top:8px">
+          <input type="checkbox" id="widget-edit" ${s.widgetEdit ? 'checked' : ''} />
+          <span>Режим раскладки</span>
+        </label>
         <button type="button" class="profile-btn" id="layout-reset" style="margin-top:8px;width:100%">сбросить раскладку</button>
-        <p class="app-hint">Тяни виджеты за ⠿ — раскладка сохранится в профиле.</p>
+        <p class="app-hint">«Режим раскладки»: пунктирные ячейки — свободные места. Соседи сами не сдвигаются.</p>
+      </div>
+
+      <div class="field">
+        <span>Питомец</span>
+        <select class="field__input" id="pet-engine">
+          ${PET_ENGINES.map(
+            (e) =>
+              `<option value="${escapeAttr(e.id)}"${s.petEngine === e.id ? ' selected' : ''}>${escapeHtml(e.label)}</option>`,
+          ).join('')}
+        </select>
+        <label class="field" style="margin-top:8px" id="pet-pixel-wrap" ${s.petEngine === 'pixel' ? '' : 'hidden'}>
+          <span>Pixel / чиби</span>
+          <select class="field__input" id="pet-pixel">
+            ${PIXEL_PETS.map(
+              (p) =>
+                `<option value="${escapeAttr(p.id)}"${s.petPixel === p.id ? ' selected' : ''}>${escapeHtml(p.label)}</option>`,
+            ).join('')}
+          </select>
+        </label>
+        <label class="field" style="margin-top:8px" id="pet-live2d-wrap" ${s.petEngine === 'live2d' ? '' : 'hidden'}>
+          <span>Live2D модель</span>
+          <select class="field__input" id="pet-live2d">
+            ${LIVE2D_MODELS.map(
+              (m) =>
+                `<option value="${escapeAttr(m.id)}"${s.petLive2d === m.id ? ' selected' : ''}>${escapeHtml(m.label)}</option>`,
+            ).join('')}
+          </select>
+        </label>
+        <p class="app-hint">Pixel Pets — MIT чиби (Magical Girl и др.), drag/throw. Live2D — демо-коты с CDN; свои .model3.json можно добавить позже.</p>
       </div>
 
       <label class="field">
@@ -164,7 +199,7 @@ function buildSettings() {
         <input class="field__range" id="set-brightness" type="range" min="40" max="100" value="${Math.round(s.brightness * 100)}" />
       </label>
 
-      <p class="app-hint">Тема, виджеты, громкость, скругление и часовой пояс хранятся в активном профиле.</p>
+      <p class="app-hint">Тема, виджеты, питомец, громкость, скругление и часовой пояс хранятся в активном профиле.</p>
     `;
 
     const grid = root.querySelector('#theme-grid');
@@ -238,8 +273,34 @@ function buildSettings() {
       update({ timezone: t.value });
     });
 
+    root.querySelector('#widget-edit')?.addEventListener('change', (e) => {
+      const input = /** @type {HTMLInputElement} */ (e.target);
+      setWidgetEdit(input.checked);
+    });
+
     root.querySelector('#layout-reset')?.addEventListener('click', () => {
       update({ layout: defaultLayout() });
+    });
+
+    const syncPetWraps = (engine) => {
+      const pixelWrap = root.querySelector('#pet-pixel-wrap');
+      const liveWrap = root.querySelector('#pet-live2d-wrap');
+      if (pixelWrap instanceof HTMLElement) pixelWrap.hidden = engine !== 'pixel';
+      if (liveWrap instanceof HTMLElement) liveWrap.hidden = engine !== 'live2d';
+    };
+
+    root.querySelector('#pet-engine')?.addEventListener('change', (e) => {
+      const t = /** @type {HTMLSelectElement} */ (e.target);
+      update({ petEngine: t.value });
+      syncPetWraps(t.value);
+    });
+    root.querySelector('#pet-pixel')?.addEventListener('change', (e) => {
+      const t = /** @type {HTMLSelectElement} */ (e.target);
+      update({ petPixel: t.value });
+    });
+    root.querySelector('#pet-live2d')?.addEventListener('change', (e) => {
+      const t = /** @type {HTMLSelectElement} */ (e.target);
+      update({ petLive2d: t.value });
     });
 
     root.querySelector('#set-radius')?.addEventListener('input', (e) => {
@@ -345,16 +406,64 @@ function buildTrophies() {
   return root;
 }
 
+/** @type {{ id: string, title: string, icon: string, src: string, width?: number, height?: number, blurb?: string }[]} */
+const GAME_CATALOG = [
+  {
+    id: 'dotcatch',
+    title: 'Dot Catch',
+    icon: '●',
+    src: './games/dotcatch/index.html',
+    width: 520,
+    height: 400,
+    blurb: 'мини-WASM · ← → · bridge',
+  },
+];
+
 function buildGamesFolder() {
   const root = document.createElement('div');
   root.className = 'app-pane';
+
+  if (!GAME_CATALOG.length) {
+    root.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state__glyph">▶</div>
+        <p>Игры появятся здесь позже.</p>
+        <p class="app-hint">Каждая лежит в <code>games/&lt;id&gt;/</code> и открывается в iframe.</p>
+      </div>
+    `;
+    return root;
+  }
+
   root.innerHTML = `
-    <div class="empty-state">
-      <div class="empty-state__glyph">▶</div>
-      <p>Игры на Bevy появятся здесь позже.</p>
-      <p class="app-hint">Каждая соберётся в <code>games/&lt;id&gt;/</code> и откроется в iframe-окне.</p>
-    </div>
+    <div class="game-list" id="game-list"></div>
+    <p class="app-hint">Dot Catch — крошечный Rust→WASM без Bevy: управление и postMessage в OS.</p>
   `;
+
+  const list = root.querySelector('#game-list');
+  for (const game of GAME_CATALOG) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'game-launch';
+    btn.innerHTML = `
+      <span class="game-launch__icon">${escapeHtml(game.icon)}</span>
+      <span class="game-launch__meta">
+        <strong>${escapeHtml(game.title)}</strong>
+        <small>${escapeHtml(game.blurb || '')}</small>
+      </span>
+    `;
+    btn.addEventListener('click', () => {
+      openWindow({
+        id: `game-${game.id}`,
+        title: game.title,
+        width: game.width || 480,
+        height: game.height || 360,
+        iframeSrc: game.src,
+        game: true,
+      });
+    });
+    list?.appendChild(btn);
+  }
+
   return root;
 }
 

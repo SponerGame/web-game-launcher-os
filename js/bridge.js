@@ -1,4 +1,10 @@
 import { addPoints, getState, unlockAchievement, update } from './state.js';
+import {
+  closeWindow,
+  exitGameFullscreen,
+  requestGameFullscreen,
+  windowFromFrameSource,
+} from './windows.js';
 
 export const BRIDGE_SOURCE_OS = 'webos-host';
 export const BRIDGE_SOURCE_GAME = 'webos-game';
@@ -72,6 +78,31 @@ function handleIncoming(msg, event) {
     case 'SET_VOLUME':
       update({ volume: Number(msg.value) });
       break;
+    case 'REQUEST_FULLSCREEN':
+    case 'TOGGLE_FULLSCREEN': {
+      const win = windowFromFrameSource(event.source);
+      const id = win?.dataset.id;
+      if (!id) break;
+      // F toggles browser fullscreen; Escape is not used (games-reserved).
+      if (msg.type === 'TOGGLE_FULLSCREEN' && document.fullscreenElement) {
+        void exitGameFullscreen(id, { restoreWindow: false });
+      } else {
+        void requestGameFullscreen(id);
+      }
+      break;
+    }
+    case 'EXIT_FULLSCREEN': {
+      const win = windowFromFrameSource(event.source);
+      const id = win?.dataset.id;
+      if (id) void exitGameFullscreen(id, { restoreWindow: false });
+      break;
+    }
+    case 'CLOSE': {
+      const win = windowFromFrameSource(event.source);
+      const id = win?.dataset.id;
+      if (id) closeWindow(id);
+      break;
+    }
     default:
       break;
   }
