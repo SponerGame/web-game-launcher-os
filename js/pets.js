@@ -219,8 +219,8 @@ function listPerchSpots() {
     add(el, 'shelf');
   });
 
-  document.querySelectorAll('.window:not(.is-minimized)').forEach((win) => {
-    add(win.querySelector('.window__chrome') || win.querySelector('.window__title') || win, 'top');
+  document.querySelectorAll('.os-window:not(.is-minimized)').forEach((win) => {
+    add(win.querySelector('.os-window__titlebar') || win, 'top');
   });
 
   add(document.querySelector('.dock'), 'top');
