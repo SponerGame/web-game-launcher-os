@@ -63,9 +63,8 @@ input[type='range'] {
 }
 
 /* Author display:flex/grid otherwise wins over the hidden attribute. */
-[data-widget][hidden],
-[data-widget].is-widget-off,
-.dock__clock[hidden] {
+[hidden],
+[data-widget].is-widget-off {
   display: none !important;
 }
 
@@ -911,8 +910,14 @@ html [class*='oml2d'] {
   border-radius: var(--radius-sm);
   border: var(--border);
   background: var(--surface);
+  color: var(--text);
   padding: 10px 12px;
   outline: none;
+}
+
+.field__input option {
+  color: #1a1028;
+  background: #efe6ff;
 }
 
 .field__input:focus,
@@ -1075,8 +1080,9 @@ html [class*='oml2d'] {
 .app-hint {
   margin: 0;
   font-size: 0.75rem;
-  color: var(--text-mute);
+  color: var(--text-dim);
   line-height: 1.45;
+  opacity: 0.92;
 }
 
 .app-hint code {

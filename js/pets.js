@@ -37,25 +37,26 @@ export const LIVE2D_MODELS = [
   },
 ];
 
-const PIXEL_SRC = './vendor/pixel-pets/pets.min.js';
+const PIXEL_SRC = new URL('../vendor/pixel-pets/pets.min.js', import.meta.url).href;
 const LIVE2D_SRC = 'https://unpkg.com/l2d-widget/dist/index.min.js';
 
 /** @type {'off' | 'pixel' | 'live2d'} */
 let activeEngine = 'off';
 /** @type {{ destroy?: () => void } | null} */
 let live2dWidget = null;
-let pixelLoaded = false;
 let live2dLoaded = false;
 let applyGen = 0;
 
 /**
  * @returns {{
  *   PixelPets?: {
- *     add: (opts: object) => void,
+ *     add: (opts: object) => { remove?: () => void },
+ *     pets: { remove?: () => void }[],
  *     destroy: () => void,
  *     reset?: () => void,
  *     setNightSleep?: (on: boolean) => void,
  *     setLang?: (lang: string) => void,
+ *     setScroll?: (mode: string) => void,
  *   },
  *   L2D_WIDGET?: { createWidget: (opts: object) => { destroy?: () => void } },
  * }}
@@ -96,41 +97,65 @@ function loadScript(src) {
   return new Promise((resolve, reject) => {
     const existing = document.querySelector(`script[data-webos-pet="${CSS.escape(src)}"]`);
     if (existing) {
-      resolve();
-      return;
+      // Stale tag after destroy(): script already ran once and will not re-exec.
+      if (src === PIXEL_SRC && !petGlobals().PixelPets) {
+        existing.remove();
+      } else if (src === LIVE2D_SRC && !petGlobals().L2D_WIDGET) {
+        existing.remove();
+      } else {
+        resolve();
+        return;
+      }
     }
     const el = document.createElement('script');
     el.src = src;
     el.async = true;
     el.dataset.webosPet = src;
     el.onload = () => resolve();
-    el.onerror = () => reject(new Error(`pet script failed: ${src}`));
+    el.onerror = () => {
+      el.remove();
+      reject(new Error(`pet script failed: ${src}`));
+    };
     document.head.appendChild(el);
   });
 }
 
 async function ensurePixel() {
   const g = petGlobals();
-  if (pixelLoaded && g.PixelPets) return;
+  if (g.PixelPets?.add) return;
   await loadScript(PIXEL_SRC);
-  pixelLoaded = true;
-  if (!g.PixelPets) throw new Error('PixelPets global missing');
+  if (!g.PixelPets?.add) throw new Error('PixelPets global missing');
 }
 
 async function ensureLive2d() {
   const g = petGlobals();
-  if (live2dLoaded && g.L2D_WIDGET) return;
+  if (live2dLoaded && g.L2D_WIDGET?.createWidget) return;
   await loadScript(LIVE2D_SRC);
   live2dLoaded = true;
   if (!g.L2D_WIDGET?.createWidget) throw new Error('L2D_WIDGET missing');
 }
 
+/** Remove pets without tearing down the PixelPets runtime. */
+function clearPixelPets() {
+  const pp = petGlobals().PixelPets;
+  if (!pp?.pets) return;
+  for (const pet of [...pp.pets]) {
+    try {
+      pet.remove?.();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 function stopPixel() {
+  clearPixelPets();
   try {
     petGlobals().PixelPets?.destroy?.();
   } catch {
     /* ignore */
   }
+  document.querySelector(`script[data-webos-pet="${CSS.escape(PIXEL_SRC)}"]`)?.remove();
 }
 
 function stopLive2d() {
@@ -171,14 +196,15 @@ export async function applyPets(prefs) {
     } catch {
       /* ignore */
     }
-    stopPixel();
-    g.PixelPets?.add({
+    clearPixelPets();
+    const pet = g.PixelPets?.add({
       type: def.id,
       color: def.color,
       size: 'L',
       speed: 'normal',
       talk: true,
     });
+    if (!pet) throw new Error('PixelPets.add failed');
     g.PixelPets?.setNightSleep?.(false);
     g.PixelPets?.setLang?.('en');
     g.PixelPets?.setScroll?.('screen');
