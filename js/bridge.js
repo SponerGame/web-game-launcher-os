@@ -56,6 +56,7 @@ export function hostSnapshot() {
 function handleIncoming(msg, event) {
   switch (msg.type) {
     case 'READY':
+    case 'REQUEST_STATE':
       if (event.source && 'postMessage' in event.source) {
         postToFrame(/** @type {Window} */ (event.source), hostSnapshot());
       }
