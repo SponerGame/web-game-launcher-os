@@ -1,7 +1,7 @@
 /**
  * Desktop companions for WebOS:
- * - pixel: MIT pixel-pets (chibi / anime sprites, drag & throw)
- * - live2d: l2d-widget CDN + free demo models
+ * - pixel: MIT pixel-pets — drag/throw + perch on widgets when idle
+ * - live2d: corner mascot (eyes follow cursor); grip to move, canvas click-through
  */
 
 export const PET_ENGINES = [
@@ -39,19 +39,28 @@ export const LIVE2D_MODELS = [
 
 const PIXEL_SRC = new URL('../vendor/pixel-pets/pets.min.js', import.meta.url).href;
 const LIVE2D_SRC = 'https://unpkg.com/l2d-widget/dist/index.min.js';
+const IDLE_PERCH_MS = 1600;
+const PERCH_TICK_MS = 700;
 
 /** @type {'off' | 'pixel' | 'live2d'} */
 let activeEngine = 'off';
 /** @type {{ destroy?: () => void } | null} */
 let live2dWidget = null;
+/** @type {HTMLElement | null} */
+let live2dRoot = null;
 let live2dLoaded = false;
 let applyGen = 0;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let perchTimer = null;
+/** @type {((e: PointerEvent) => void) | null} */
+let perchMouseMove = null;
+let lastPointerAt = 0;
 
 /**
  * @returns {{
  *   PixelPets?: {
- *     add: (opts: object) => { remove?: () => void },
- *     pets: { remove?: () => void }[],
+ *     add: (opts: object) => PetLike,
+ *     pets: PetLike[],
  *     destroy: () => void,
  *     reset?: () => void,
  *     setNightSleep?: (on: boolean) => void,
@@ -64,6 +73,18 @@ let applyGen = 0;
 function petGlobals() {
   return /** @type {any} */ (globalThis);
 }
+
+/**
+ * @typedef {{
+ *   remove?: () => void,
+ *   playTarget?: { x: number, y: number, stop?: number, webosPerch?: boolean } | null,
+ *   treat?: unknown,
+ *   dragging?: boolean,
+ *   px?: number,
+ *   x?: number,
+ *   y?: number,
+ * }} PetLike
+ */
 
 /**
  * @param {unknown} value
@@ -97,7 +118,6 @@ function loadScript(src) {
   return new Promise((resolve, reject) => {
     const existing = document.querySelector(`script[data-webos-pet="${CSS.escape(src)}"]`);
     if (existing) {
-      // Stale tag after destroy(): script already ran once and will not re-exec.
       if (src === PIXEL_SRC && !petGlobals().PixelPets) {
         existing.remove();
       } else if (src === LIVE2D_SRC && !petGlobals().L2D_WIDGET) {
@@ -135,7 +155,6 @@ async function ensureLive2d() {
   if (!g.L2D_WIDGET?.createWidget) throw new Error('L2D_WIDGET missing');
 }
 
-/** Remove pets without tearing down the PixelPets runtime. */
 function clearPixelPets() {
   const pp = petGlobals().PixelPets;
   if (!pp?.pets) return;
@@ -148,7 +167,104 @@ function clearPixelPets() {
   }
 }
 
+function stopPerchLoop() {
+  if (perchTimer != null) {
+    clearTimeout(perchTimer);
+    perchTimer = null;
+  }
+  if (perchMouseMove) {
+    window.removeEventListener('pointermove', perchMouseMove);
+    perchMouseMove = null;
+  }
+  const pets = petGlobals().PixelPets?.pets || [];
+  for (const pet of pets) {
+    if (pet.playTarget?.webosPerch) pet.playTarget = null;
+  }
+}
+
+/**
+ * @returns {{ x: number, y: number, stop: number }[]}
+ */
+function listPerchSpots() {
+  /** @type {{ x: number, y: number, stop: number }[]} */
+  const spots = [];
+
+  /**
+   * @param {Element | null} el
+   * @param {'top' | 'shelf'} mode
+   */
+  const add = (el, mode) => {
+    if (!(el instanceof HTMLElement)) return;
+    const r = el.getBoundingClientRect();
+    if (r.width < 28 || r.height < 18) return;
+    if (r.bottom < 8 || r.top > innerHeight - 8) return;
+    if (r.right < 8 || r.left > innerWidth - 8) return;
+    const x = r.left + r.width * (0.28 + Math.random() * 0.44);
+    const y =
+      mode === 'top'
+        ? r.top - 6
+        : Math.min(r.bottom - 8, r.top + Math.min(28, r.height * 0.35));
+    spots.push({
+      x: Math.min(Math.max(24, x), innerWidth - 24),
+      y: Math.min(Math.max(24, y), innerHeight - 24),
+      stop: 12,
+    });
+  };
+
+  document.querySelectorAll('[data-widget]').forEach((el) => {
+    if (!(el instanceof HTMLElement)) return;
+    if (el.hasAttribute('hidden') || el.classList.contains('is-widget-off')) return;
+    if (el.classList.contains('widget-slot')) return;
+    add(el, 'top');
+    add(el, 'shelf');
+  });
+
+  document.querySelectorAll('.window:not(.is-minimized)').forEach((win) => {
+    add(win.querySelector('.window__chrome') || win.querySelector('.window__title') || win, 'top');
+  });
+
+  add(document.querySelector('.dock'), 'top');
+  return spots;
+}
+
+function startPerchLoop() {
+  stopPerchLoop();
+  lastPointerAt = Date.now();
+  perchMouseMove = () => {
+    lastPointerAt = Date.now();
+    const pets = petGlobals().PixelPets?.pets || [];
+    for (const pet of pets) {
+      if (pet.playTarget?.webosPerch) pet.playTarget = null;
+    }
+  };
+  window.addEventListener('pointermove', perchMouseMove, { passive: true });
+
+  const tick = () => {
+    perchTimer = window.setTimeout(tick, PERCH_TICK_MS);
+    if (activeEngine !== 'pixel') return;
+    if (Date.now() - lastPointerAt < IDLE_PERCH_MS) return;
+
+    const pets = [...(petGlobals().PixelPets?.pets || [])];
+    const spots = listPerchSpots();
+    if (!pets.length || !spots.length) return;
+
+    const rotation = Math.floor(Date.now() / 5500);
+    pets.forEach((pet, i) => {
+      if (pet.dragging || pet.treat) return;
+      const spot = spots[(i + rotation) % spots.length];
+      pet.playTarget = {
+        x: spot.x,
+        y: spot.y,
+        stop: spot.stop,
+        webosPerch: true,
+      };
+    });
+  };
+  tick();
+}
+
 function stopPixel() {
+  stopPerchLoop();
   clearPixelPets();
   try {
     petGlobals().PixelPets?.destroy?.();
@@ -158,6 +274,72 @@ function stopPixel() {
   document.querySelector(`script[data-webos-pet="${CSS.escape(PIXEL_SRC)}"]`)?.remove();
 }
 
+/**
+ * Live2D canvas steals a big hit-rect; make it click-through and add a drag grip.
+ * @param {HTMLElement} root
+ */
+function enhanceLive2d(root) {
+  live2dRoot = root;
+  root.classList.add('webos-live2d');
+  const canvas = root.querySelector('canvas');
+  if (canvas instanceof HTMLElement) {
+    canvas.style.pointerEvents = 'none';
+  }
+
+  root.querySelector('.webos-live2d__grip')?.remove();
+  const grip = document.createElement('button');
+  grip.type = 'button';
+  grip.className = 'webos-live2d__grip';
+  grip.title = 'Перетащить кота';
+  grip.setAttribute('aria-label', 'Перетащить Live2D');
+  grip.textContent = '⠿';
+  root.appendChild(grip);
+
+  let dragging = false;
+  let ox = 0;
+  let oy = 0;
+
+  const onMove = (e) => {
+    if (!dragging) return;
+    const w = root.offsetWidth;
+    const h = root.offsetHeight;
+    const left = Math.min(Math.max(0, e.clientX - ox), window.innerWidth - w);
+    const top = Math.min(Math.max(0, e.clientY - oy), window.innerHeight - h);
+    root.style.left = `${left}px`;
+    root.style.top = `${top}px`;
+    root.style.right = 'auto';
+    root.style.bottom = 'auto';
+  };
+
+  const onUp = () => {
+    dragging = false;
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+  };
+
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const r = root.getBoundingClientRect();
+    dragging = true;
+    ox = e.clientX - r.left;
+    oy = e.clientY - r.top;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+}
+
+function findLatestLive2dRoot() {
+  const candidates = [...document.body.children].filter(
+    (el) =>
+      el instanceof HTMLElement &&
+      el.style.position === 'fixed' &&
+      el.querySelector('canvas') &&
+      !el.id.includes('pixel'),
+  );
+  return /** @type {HTMLElement | null} */ (candidates[candidates.length - 1] || null);
+}
+
 function stopLive2d() {
   try {
     live2dWidget?.destroy?.();
@@ -165,6 +347,15 @@ function stopLive2d() {
     /* ignore */
   }
   live2dWidget = null;
+  if (live2dRoot?.isConnected) {
+    try {
+      live2dRoot.remove();
+    } catch {
+      /* ignore */
+    }
+  }
+  live2dRoot = null;
+  document.querySelectorAll('.webos-live2d').forEach((el) => el.remove());
 }
 
 /**
@@ -208,6 +399,7 @@ export async function applyPets(prefs) {
     g.PixelPets?.setNightSleep?.(false);
     g.PixelPets?.setLang?.('en');
     g.PixelPets?.setScroll?.('screen');
+    startPerchLoop();
     return;
   }
 
@@ -228,9 +420,12 @@ export async function applyPets(prefs) {
         },
       },
       position: 'bottom-right',
-      size: 280,
+      size: 220,
       transitionType: 'fade',
+      menus: { disable: true },
     });
+    const root = findLatestLive2dRoot();
+    if (root) enhanceLive2d(root);
   }
 }
 

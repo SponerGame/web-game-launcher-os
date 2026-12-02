@@ -186,7 +186,7 @@ function buildSettings() {
             ).join('')}
           </select>
         </label>
-        <p class="app-hint">Pixel Pets — MIT чиби (Magical Girl и др.), drag/throw. Live2D — демо-коты с CDN; свои .model3.json можно добавить позже.</p>
+        <p class="app-hint">Pixel Pets: тащи/бросай чиби; в покое садится на виджеты, окна и dock. Live2D: глаза следят за курсором, виджеты кликабельны сквозь кота, перенос — за ручку ⠿.</p>
       </div>
 
       <label class="field">

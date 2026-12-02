@@ -834,12 +834,43 @@ html.is-shell-immersive .dock {
   margin-left: 4px;
 }
 
-/* Desktop pets (pixel-pets shadow root + Live2D canvas) sit above windows/dock */
-html .webos-pet-layer,
+/* Desktop pets sit above windows/dock; Live2D canvas is click-through (grip only). */
+html .webos-live2d,
 html [id*='live2d'],
-html [class*='live2d'],
 html [class*='oml2d'] {
   z-index: 40 !important;
+}
+
+.webos-live2d {
+  pointer-events: none !important;
+}
+
+.webos-live2d canvas {
+  pointer-events: none !important;
+}
+
+.webos-live2d__grip {
+  pointer-events: auto !important;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  border: var(--border-strong);
+  background: var(--surface-strong);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  cursor: grab;
+  font-size: 1rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.webos-live2d__grip:active {
+  cursor: grabbing;
 }
 
 #toast-host {
