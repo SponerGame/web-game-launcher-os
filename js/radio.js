@@ -33,11 +33,16 @@ audio.preload = 'none';
 
 let index = 0;
 let playing = false;
+let volumeLevel = 0.75;
 /** @type {Set<() => void>} */
 const listeners = new Set();
 
 function notify() {
   for (const fn of listeners) fn();
+}
+
+function applyVolume() {
+  audio.volume = volumeLevel;
 }
 
 /**
@@ -48,7 +53,9 @@ function setIndex(next) {
   const station = STATIONS[index];
   const wasPlaying = playing;
   audio.pause();
+  playing = false;
   audio.src = station.url;
+  applyVolume();
   notify();
   if (wasPlaying) {
     void play().catch(() => {
@@ -63,6 +70,8 @@ export function getRadio() {
     station: STATIONS[index],
     index,
     playing,
+    volume: volumeLevel,
+    elementVolume: audio.volume,
     stations: STATIONS,
   };
 }
@@ -77,8 +86,9 @@ export function subscribeRadio(fn) {
 
 export async function play() {
   if (!audio.src) audio.src = STATIONS[index].url;
-  audio.volume = Math.min(1, Math.max(0, Number(audio.dataset.vol || 0.75)));
+  applyVolume();
   await audio.play();
+  applyVolume();
   playing = true;
   notify();
 }
@@ -109,18 +119,17 @@ export function prevStation() {
  * @param {number} value 0..1
  */
 export function setRadioVolume(value) {
-  const vol = Math.min(1, Math.max(0, value));
-  audio.dataset.vol = String(vol);
-  audio.volume = vol;
+  volumeLevel = Math.min(1, Math.max(0, Number(value) || 0));
+  applyVolume();
 }
 
-audio.addEventListener('pause', () => {
-  if (!audio.ended) {
-    /* user/system pause */
-  }
-});
+// Some browsers reset element.volume after src / buffer changes.
+audio.addEventListener('loadstart', applyVolume);
+audio.addEventListener('loadedmetadata', applyVolume);
+audio.addEventListener('playing', applyVolume);
 
 audio.addEventListener('play', () => {
+  applyVolume();
   playing = true;
   notify();
 });
