@@ -44,13 +44,38 @@
         box-shadow: 0 0 0 1px var(--boot-mark, #1a2010), 4px 4px 0 var(--boot-bg0, #0a0e0a);
         animation: pulse 1.2s ease-in-out infinite;
       }
-      #boot p {
-        margin: 0;
+      #boot .status {
+        margin: 0 auto;
+        max-width: min(520px, 88vw);
         text-align: center;
-        opacity: 0.75;
-        font-size: 12px;
-        letter-spacing: 0.08em;
-        text-transform: lowercase;
+        color: var(--boot-fg, #e8f0e0);
+        font-size: 13px;
+        line-height: 1.45;
+        letter-spacing: 0.02em;
+        opacity: 0.9;
+        word-break: break-word;
+      }
+      #boot.is-fail {
+        background: #14140f;
+      }
+      #boot.is-fail .mark {
+        border-color: #f0d878;
+        animation: none;
+        color: #f5f0d8;
+      }
+      #boot.is-fail .status {
+        color: #fff6c8;
+        opacity: 1;
+        font-size: 14px;
+        font-weight: 600;
+        text-shadow: 0 1px 0 #000;
+        background: #1c1a10;
+        border: 1px solid #e6c84a;
+        border-radius: 10px;
+        padding: 10px 14px;
+      }
+      #boot.is-fail .bar {
+        display: none;
       }
       #boot .bar {
         width: 120px;
@@ -90,7 +115,7 @@
     <div id="boot" role="status" aria-live="polite">
       <div>
         <div class="mark">OS</div>
-        <p id="boot-status">loading</p>
+        <p id="boot-status" class="status">loading</p>
         <div class="bar" aria-hidden="true"><i></i></div>
       </div>
     </div>
@@ -154,8 +179,9 @@
           applyBootRadii(radius);
         }
 
-        function setStatus(text) {
+        function setStatus(text, failed) {
           if (status) status.textContent = text;
+          if (failed && boot) boot.classList.add('is-fail');
         }
 
         function finishBoot() {
@@ -204,7 +230,7 @@
         applyBootTheme();
 
         if (location.protocol === 'file:') {
-          setStatus('boot failed · открой через http:// (python -m http.server)');
+          setStatus('boot failed · открой через http:// (python -m http.server)', true);
           return;
         }
 
@@ -221,7 +247,8 @@
             loadFonts();
             desktop.innerHTML = html;
             desktop.hidden = false;
-            return import(new URL('js/main.js', location.href).href);
+            // cache-bust ES modules so a stale windows.js can't brick boot
+            return import(new URL('js/main.js', location.href).href + '?v=' + Date.now());
           })
           .then(function () {
             finishBoot();
@@ -229,7 +256,7 @@
           .catch(function (err) {
             console.error(err);
             var msg = (err && err.message) || String(err);
-            setStatus('boot failed · ' + msg);
+            setStatus('boot failed · ' + msg, true);
           });
       })();
     </script>

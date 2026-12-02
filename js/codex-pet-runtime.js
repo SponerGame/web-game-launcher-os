@@ -27,8 +27,11 @@ const ROWS_V1 = {
  */
 export function startCodexPet(sheetUrl, opts = {}) {
   const scale = opts.scale ?? 0.42;
-  const speed = opts.speed ?? 3.2;
+  const speed = opts.speed ?? 1.55;
   const zIndex = opts.zIndex ?? 45;
+  /** Sprite frame hold in rAF ticks (~60Hz). Idle is slower than run. */
+  const frameHoldIdle = opts.frameHoldIdle ?? 11;
+  const frameHoldRun = opts.frameHoldRun ?? 8;
   const displayW = Math.round(CELL_W * scale);
   const displayH = Math.round(CELL_H * scale);
 
@@ -97,25 +100,32 @@ export function startCodexPet(sheetUrl, opts = {}) {
     if (destroyed) return;
     raf = requestAnimationFrame(loop);
     tick += 1;
-    if (tick % 6 === 0) frame += 1;
 
+    // Desk mode: follow perch aim. Mouse only if no aim yet (boot).
     const aim = opts.getAim?.() || null;
-    const tx = aim && Number.isFinite(aim.x) ? aim.x : mouseX;
-    const ty = aim && Number.isFinite(aim.y) ? aim.y : mouseY;
+    const hasAim = Boolean(aim && Number.isFinite(aim.x) && Number.isFinite(aim.y));
+    const tx = hasAim ? /** @type {{x:number,y:number}} */ (aim).x : mouseX;
+    const ty = hasAim ? /** @type {{x:number,y:number}} */ (aim).y : mouseY;
     const dx = tx - (x + displayW / 2);
     const dy = ty - (y + displayH * 0.85);
     const dist = Math.hypot(dx, dy);
 
-    if (dist > 48) {
+    if (dist > 36) {
       const step = Math.min(speed, dist);
       x += (dx / dist) * step;
       y += (dy / dist) * step;
       state = dx >= 0 ? 'running-right' : 'running-left';
-    } else if (dist > 18) {
+    } else if (dist > 14) {
+      // Creep the last few pixels, then settle — avoids aim thrash.
+      x += dx * 0.12;
+      y += dy * 0.12;
       state = 'waiting';
     } else {
       state = 'idle';
     }
+
+    const hold = state === 'idle' || state === 'waiting' ? frameHoldIdle : frameHoldRun;
+    if (tick % hold === 0) frame += 1;
 
     x = Math.min(Math.max(0, x), window.innerWidth - displayW);
     y = Math.min(Math.max(0, y), window.innerHeight - displayH);

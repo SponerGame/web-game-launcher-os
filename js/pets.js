@@ -195,8 +195,12 @@ export const CODEX_PETS = [
 const ONEKO_BASE = new URL('../vendor/oneko/', import.meta.url);
 const ONEKO_JS = new URL('oneko.js', ONEKO_BASE).href;
 
-const IDLE_PERCH_MS = 1400;
-const PERCH_TICK_MS = 650;
+const PERCH_TICK_MS = 700;
+const ARRIVE_PX = 30;
+const TRAVEL_TIMEOUT_MS = 14000;
+const SIT_MIN_MS = 9000;
+const SIT_MAX_MS = 22000;
+const WANDER_CHANCE = 0.72;
 
 /** @type {'off' | 'oneko' | 'codex'} */
 let activeEngine = 'off';
@@ -207,11 +211,15 @@ let onekoScriptSrc = null;
 let codexRuntime = null;
 /** @type {ReturnType<typeof setTimeout> | null} */
 let perchTimer = null;
-/** @type {((e: PointerEvent) => void) | null} */
-let perchMove = null;
-let lastPointerAt = 0;
 /** @type {{ x: number, y: number } | null} */
 let perchAim = null;
+/** @type {{ id: string, el: HTMLElement } | null} */
+let currentPerch = null;
+/** @type {'travel' | 'sit'} */
+let perchPhase = 'travel';
+let phaseSince = 0;
+let nextDecisionAt = 0;
+let petsHidden = false;
 
 function petGlobals() {
   return /** @type {any} */ (globalThis);
@@ -253,48 +261,109 @@ function skinForEngine(engine, skinId) {
 }
 
 /**
- * @returns {{ x: number, y: number }[]}
+ * @returns {{ id: string, el: HTMLElement }[]}
  */
-function listPerchSpots() {
-  /** @type {{ x: number, y: number }[]} */
-  const spots = [];
+function listPerches() {
+  /** @type {{ id: string, el: HTMLElement }[]} */
+  const out = [];
 
   /**
+   * @param {string} id
    * @param {Element | null} el
    */
-  const add = (el) => {
-    if (!(el instanceof HTMLElement)) return;
-    const r = el.getBoundingClientRect();
-    if (r.width < 24 || r.height < 14) return;
-    if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return;
-    const x = r.left + r.width * (0.25 + Math.random() * 0.5);
-    const y = r.top + 12;
-    spots.push({
-      x: Math.min(Math.max(20, x), innerWidth - 20),
-      y: Math.min(Math.max(20, y), innerHeight - 20),
-    });
-  };
-
-  document.querySelectorAll('[data-widget]').forEach((el) => {
+  const add = (id, el) => {
     if (!(el instanceof HTMLElement)) return;
     if (el.hasAttribute('hidden') || el.classList.contains('is-widget-off')) return;
+    const r = el.getBoundingClientRect();
+    if (r.width < 28 || r.height < 14) return;
+    if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return;
+    out.push({ id, el });
+  };
+
+  document.querySelectorAll('[data-widget]').forEach((el, i) => {
+    if (!(el instanceof HTMLElement)) return;
     if (el.classList.contains('widget-slot')) return;
-    add(el);
+    const wid = el.getAttribute('data-widget') || String(i);
+    add(`widget:${wid}`, el);
   });
   document.querySelectorAll('.os-window:not(.is-minimized)').forEach((win) => {
-    add(win.querySelector('.os-window__titlebar') || win);
+    if (!(win instanceof HTMLElement)) return;
+    if (win.dataset.game === '1') return;
+    const id = win.dataset.id || 'win';
+    add(`title:${id}`, win.querySelector('.os-window__titlebar') || win);
   });
-  add(document.querySelector('.dock'));
-  return spots;
+  add('dock', document.querySelector('.dock'));
+  return out;
 }
 
-function clearPerchAim() {
-  perchAim = null;
-  try {
-    delete petGlobals().__WEBOS_ONEKO_TARGET__;
-  } catch {
-    petGlobals().__WEBOS_ONEKO_TARGET__ = undefined;
+/**
+ * Point on a perch surface (top band). `wander` spreads a bit along the edge.
+ * @param {HTMLElement} el
+ * @param {'sit' | 'wander'} [kind]
+ */
+function pointOnPerch(el, kind = 'sit') {
+  const r = el.getBoundingClientRect();
+  const pad = Math.min(28, Math.max(10, r.width * 0.12));
+  const span = Math.max(8, r.width - pad * 2);
+  const x =
+    kind === 'wander'
+      ? r.left + pad + Math.random() * span
+      : r.left + r.width * (0.3 + Math.random() * 0.4);
+  const y = r.top + (kind === 'wander' ? 6 + Math.random() * 14 : 10);
+  return {
+    x: Math.min(Math.max(18, x), innerWidth - 18),
+    y: Math.min(Math.max(18, y), innerHeight - 18),
+  };
+}
+
+function publishAim() {
+  if (!perchAim) {
+    try {
+      delete petGlobals().__WEBOS_ONEKO_TARGET__;
+    } catch {
+      petGlobals().__WEBOS_ONEKO_TARGET__ = undefined;
+    }
+    return;
   }
+  if (activeEngine === 'oneko') {
+    petGlobals().__WEBOS_ONEKO_TARGET__ = { x: perchAim.x, y: perchAim.y };
+  }
+}
+
+/**
+ * @returns {{ x: number, y: number } | null}
+ */
+function petAnchor() {
+  const el =
+    document.getElementById('webos-codex-pet') || document.getElementById('oneko');
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height * 0.82 };
+}
+
+/**
+ * @param {{ id: string, el: HTMLElement }[]} perches
+ * @param {string | null} [exceptId]
+ */
+function pickPerch(perches, exceptId = null) {
+  const pool = exceptId ? perches.filter((p) => p.id !== exceptId) : perches;
+  const list = pool.length ? pool : perches;
+  return list[Math.floor(Math.random() * list.length)] || null;
+}
+
+/**
+ * @param {{ id: string, el: HTMLElement }} perch
+ * @param {'sit' | 'wander' | 'travel'} kind
+ */
+function setAimOn(perch, kind) {
+  currentPerch = perch;
+  perchAim = pointOnPerch(perch.el, kind === 'wander' ? 'wander' : 'sit');
+  perchPhase = kind === 'sit' ? 'sit' : 'travel';
+  phaseSince = Date.now();
+  if (perchPhase === 'sit') {
+    nextDecisionAt = phaseSince + SIT_MIN_MS + Math.random() * (SIT_MAX_MS - SIT_MIN_MS);
+  }
+  publishAim();
 }
 
 function stopPerchLoop() {
@@ -302,42 +371,98 @@ function stopPerchLoop() {
     clearTimeout(perchTimer);
     perchTimer = null;
   }
-  if (perchMove) {
-    window.removeEventListener('pointermove', perchMove);
-    perchMove = null;
+  perchAim = null;
+  currentPerch = null;
+  perchPhase = 'travel';
+  try {
+    delete petGlobals().__WEBOS_ONEKO_TARGET__;
+  } catch {
+    petGlobals().__WEBOS_ONEKO_TARGET__ = undefined;
   }
-  clearPerchAim();
 }
 
 function startPerchLoop() {
   stopPerchLoop();
-  lastPointerAt = Date.now();
-  perchMove = () => {
-    lastPointerAt = Date.now();
-    clearPerchAim();
-  };
-  window.addEventListener('pointermove', perchMove, { passive: true });
+  const boot = listPerches();
+  if (boot.length) setAimOn(pickPerch(boot), 'travel');
 
   const tick = () => {
     perchTimer = window.setTimeout(tick, PERCH_TICK_MS);
     if (activeEngine !== 'oneko' && activeEngine !== 'codex') return;
-    if (Date.now() - lastPointerAt < IDLE_PERCH_MS) {
-      clearPerchAim();
+    if (petsHidden) return;
+
+    const perches = listPerches();
+    if (!perches.length) {
+      perchAim = null;
+      publishAim();
       return;
     }
-    const spots = listPerchSpots();
-    if (!spots.length) {
-      clearPerchAim();
+
+    const alive = currentPerch && perches.find((p) => p.id === currentPerch.id);
+    if (!alive) {
+      setAimOn(pickPerch(perches), 'travel');
       return;
     }
-    const rotation = Math.floor(Date.now() / 4800);
-    const spot = spots[rotation % spots.length];
-    perchAim = spot;
-    if (activeEngine === 'oneko') {
-      petGlobals().__WEBOS_ONEKO_TARGET__ = { x: spot.x, y: spot.y };
+    currentPerch = alive;
+
+    // Re-stick only if the perch moved under the pet (layout / resize).
+    if (perchPhase === 'sit' && perchAim) {
+      const r = alive.el.getBoundingClientRect();
+      const yTarget = r.top + 10;
+      const offX = perchAim.x < r.left - 6 || perchAim.x > r.right + 6;
+      const offY = Math.abs(perchAim.y - yTarget) > 18;
+      if (offX || offY) {
+        const t = r.width > 1 ? (perchAim.x - r.left) / r.width : 0.5;
+        perchAim = {
+          x: Math.min(
+            Math.max(18, r.left + Math.min(0.85, Math.max(0.15, t)) * r.width),
+            innerWidth - 18,
+          ),
+          y: Math.min(Math.max(18, yTarget), innerHeight - 18),
+        };
+        publishAim();
+      }
+    }
+
+    const now = Date.now();
+    const pos = petAnchor();
+
+    if (perchPhase === 'travel') {
+      const dist =
+        pos && perchAim ? Math.hypot(pos.x - perchAim.x, pos.y - perchAim.y) : Infinity;
+      if (dist <= ARRIVE_PX || now - phaseSince > TRAVEL_TIMEOUT_MS) {
+        perchPhase = 'sit';
+        phaseSince = now;
+        nextDecisionAt = now + SIT_MIN_MS + Math.random() * (SIT_MAX_MS - SIT_MIN_MS);
+        if (pos) {
+          perchAim = { x: pos.x, y: pos.y };
+          publishAim();
+        }
+      }
+      return;
+    }
+
+    // sit — mostly idle; sometimes wander same perch, rarely switch
+    if (now < nextDecisionAt) return;
+    if (Math.random() < WANDER_CHANCE) {
+      setAimOn(alive, 'wander');
+    } else {
+      setAimOn(pickPerch(perches, alive.id), 'travel');
     }
   };
   tick();
+}
+
+/**
+ * Hide / show pet while a game is in the foreground.
+ * @param {boolean} hidden
+ */
+export function setPetsHidden(hidden) {
+  petsHidden = Boolean(hidden);
+  for (const id of ['webos-codex-pet', 'oneko']) {
+    const el = document.getElementById(id);
+    if (el) el.style.visibility = petsHidden ? 'hidden' : '';
+  }
 }
 
 /**
@@ -419,7 +544,7 @@ async function startCodex(petId) {
   const pet = CODEX_PETS.find((p) => p.id === petId) || CODEX_PETS[0];
   const runtime = startCodexPet(pet.sheet, {
     scale: 0.4,
-    speed: 3.4,
+    speed: 1.6,
     getAim: () => perchAim,
   });
   codexRuntime = runtime;
@@ -449,6 +574,7 @@ export async function applyPets(prefs) {
     }
     activeEngine = 'oneko';
     startPerchLoop();
+    if (petsHidden) setPetsHidden(true);
     return;
   }
 
@@ -466,6 +592,7 @@ export async function applyPets(prefs) {
     }
     activeEngine = 'codex';
     startPerchLoop();
+    if (petsHidden) setPetsHidden(true);
   }
 }
 

@@ -9,7 +9,7 @@ import {
   subscribeRadio,
   toggle,
 } from './radio.js';
-import { applyPets } from './pets.js';
+import { applyPets, setPetsHidden } from './pets.js';
 import { applyRadii } from './radii.js';
 import { getState, subscribe, update } from './state.js';
 import { applyTheme } from './themes.js';
@@ -21,6 +21,10 @@ import {
   ensureWidgetGrips,
 } from './widgets.js';
 import { focusWindow, isMinimized, isOpen, listOpen, minimizeWindow } from './windows.js';
+
+function hasVisibleGame() {
+  return Boolean(document.querySelector('.os-window[data-game="1"]:not(.is-minimized)'));
+}
 
 let timerMs = 0;
 let timerRunning = false;
@@ -71,7 +75,11 @@ export function bootDesktop() {
     }
   });
 
-  document.addEventListener('webos:windows', () => renderDock());
+  document.addEventListener('webos:windows', () => {
+    renderDock();
+    setPetsHidden(hasVisibleGame());
+  });
+  setPetsHidden(hasVisibleGame());
 }
 
 /**

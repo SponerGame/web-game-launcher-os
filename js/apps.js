@@ -186,7 +186,7 @@ function buildSettings() {
             ).join('')}
           </select>
         </label>
-        <p class="app-hint">Codex Pets — атласы с github.com/topics/codex-pets (CDN, без файлов в репо). oneko — классика. В покое оба садятся на виджеты / dock. Лицензии у каждого пета в списке.</p>
+        <p class="app-hint">Сидит на виджетах / dock, иногда ходит по краю, редко меняет место. Прячется, пока открыта игра. Codex — атласы с topics/codex-pets (CDN); oneko — классика.</p>
       </div>
 
       <label class="field">
@@ -419,6 +419,15 @@ const GAME_CATALOG = [
     height: 400,
     blurb: 'мини-WASM · ← → · bridge',
   },
+  {
+    id: 'starskip',
+    title: 'Star Skip',
+    icon: '✦',
+    src: './games/starskip/index.html',
+    width: 520,
+    height: 400,
+    blurb: 'прыжки · лови жёлтые · bridge',
+  },
 ];
 
 function buildGamesFolder() {
@@ -438,7 +447,7 @@ function buildGamesFolder() {
 
   root.innerHTML = `
     <div class="game-list" id="game-list"></div>
-    <p class="app-hint">Dot Catch — крошечный Rust→WASM без Bevy: управление и postMessage в OS.</p>
+    <p class="app-hint">Каждая игра открывается в окне (пет прячется). Dot Catch — WASM; Star Skip — canvas.</p>
   `;
 
   const list = root.querySelector('#game-list');

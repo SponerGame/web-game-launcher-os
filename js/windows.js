@@ -276,7 +276,17 @@ export function listOpen() {
   return [...openWindows.entries()].map(([id, el]) => ({
     id,
     title: el.dataset.title || id,
+    game: el.dataset.game === '1',
+    minimized: el.classList.contains('is-minimized'),
   }));
+}
+
+/** True when a game window is open and not minimized. */
+export function hasVisibleGame() {
+  for (const el of openWindows.values()) {
+    if (el.dataset.game === '1' && !el.classList.contains('is-minimized')) return true;
+  }
+  return false;
 }
 
 /**
