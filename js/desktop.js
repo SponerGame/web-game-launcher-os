@@ -13,7 +13,12 @@ import { applyRadii } from './radii.js';
 import { getState, subscribe, update } from './state.js';
 import { applyTheme } from './themes.js';
 import { formatClock } from './time.js';
-import { applyWidgets } from './widgets.js';
+import {
+  applyWidgets,
+  defaultLayout,
+  enableWidgetDrag,
+  ensureWidgetGrips,
+} from './widgets.js';
 import { focusWindow, isMinimized, isOpen, listOpen, minimizeWindow } from './windows.js';
 
 let timerMs = 0;
@@ -26,18 +31,24 @@ export function bootDesktop() {
   const initial = getState();
   applyTheme(initial.theme);
   applyRadii(initial.radius);
-  applyWidgets(initial.widgets);
+  ensureWidgetGrips();
+  applyWidgets(initial.widgets, initial.layout);
   applyBrightness(initial.brightness);
   setRadioVolume(initial.volume);
   renderDock();
   bindWidgets();
   bindRadio();
+  enableWidgetDrag({
+    getLayout: () => getState().layout || defaultLayout(),
+    getVisibility: () => getState().widgets,
+    onCommit: (layout) => update({ layout }),
+  });
   tickClock();
   setInterval(tickClock, 1000);
   subscribe((s) => {
     applyTheme(s.theme);
     applyRadii(s.radius);
-    applyWidgets(s.widgets);
+    applyWidgets(s.widgets, s.layout);
     applyBrightness(s.brightness);
     setRadioVolume(s.volume);
     syncControlPanel(s);

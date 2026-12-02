@@ -203,10 +203,15 @@
 
         applyBootTheme();
 
+        if (location.protocol === 'file:') {
+          setStatus('boot failed · открой через http:// (python -m http.server)');
+          return;
+        }
+
         Promise.all([
           loadStylesheet('./css/os.css'),
-          fetch('./shell.html').then(function (res) {
-            if (!res.ok) throw new Error('shell');
+          fetch(new URL('shell.html', location.href).href).then(function (res) {
+            if (!res.ok) throw new Error('shell ' + res.status);
             return res.text();
           }),
         ])
@@ -216,14 +221,15 @@
             loadFonts();
             desktop.innerHTML = html;
             desktop.hidden = false;
-            return import('./js/main.js');
+            return import(new URL('js/main.js', location.href).href);
           })
           .then(function () {
             finishBoot();
           })
           .catch(function (err) {
             console.error(err);
-            setStatus('boot failed');
+            var msg = (err && err.message) || String(err);
+            setStatus('boot failed · ' + msg);
           });
       })();
     </script>

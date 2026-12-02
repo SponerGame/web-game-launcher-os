@@ -1,6 +1,6 @@
 import { RADIUS_SCALE_DEFAULT, RADIUS_SCALE_MAX, RADIUS_SCALE_MIN } from './radii.js';
 import { THEME_IDS } from './themes.js';
-import { defaultWidgets, sanitizeWidgets } from './widgets.js';
+import { defaultLayout, defaultWidgets, sanitizeLayout, sanitizeWidgets } from './widgets.js';
 
 export const SAVE_KEY = 'webos_save';
 export const DEFAULT_PROFILE = 'гость';
@@ -13,6 +13,7 @@ export const DEFAULT_PROFILE = 'гость';
  *   brightness: number,
  *   timezone: string,
  *   widgets: Record<string, boolean>,
+ *   layout: Record<string, { x: number, y: number }>,
  *   notes: string,
  *   points: number,
  *   achievements: { id: string, title: string, at: string }[],
@@ -42,6 +43,7 @@ function baseProfile() {
     brightness: 1,
     timezone: 'local',
     widgets: defaultWidgets(),
+    layout: defaultLayout(),
     notes: '',
     points: 0,
     achievements: [],
@@ -135,6 +137,7 @@ function sanitizeProfile(raw) {
     brightness: Number.isFinite(brightness) ? clamp(brightness, 0.4, 1) : base.brightness,
     timezone: sanitizeTimezone(raw.timezone),
     widgets: sanitizeWidgets(raw.widgets),
+    layout: sanitizeLayout(raw.layout),
     notes: String(raw.notes || '').slice(0, 20000),
     points: Number.isFinite(points) ? Math.max(0, Math.floor(points)) : 0,
     achievements: Array.isArray(raw.achievements)

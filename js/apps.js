@@ -9,7 +9,7 @@ import {
   update,
 } from './state.js';
 import { THEMES } from './themes.js';
-import { WIDGETS } from './widgets.js';
+import { defaultLayout, WIDGETS } from './widgets.js';
 import { openWindow } from './windows.js';
 
 /**
@@ -150,6 +150,8 @@ function buildSettings() {
       <div class="field">
         <span>Виджеты</span>
         <div class="toggle-grid" id="widget-grid"></div>
+        <button type="button" class="profile-btn" id="layout-reset" style="margin-top:8px;width:100%">сбросить раскладку</button>
+        <p class="app-hint">Тяни виджеты за ⠿ — раскладка сохранится в профиле.</p>
       </div>
 
       <label class="field">
@@ -234,6 +236,10 @@ function buildSettings() {
     root.querySelector('#set-timezone')?.addEventListener('change', (e) => {
       const t = /** @type {HTMLSelectElement} */ (e.target);
       update({ timezone: t.value });
+    });
+
+    root.querySelector('#layout-reset')?.addEventListener('click', () => {
+      update({ layout: defaultLayout() });
     });
 
     root.querySelector('#set-radius')?.addEventListener('input', (e) => {

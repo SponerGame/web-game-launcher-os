@@ -44,11 +44,24 @@ function notify() {
   for (const fn of listeners) fn();
 }
 
+/**
+ * UI 0..1 → HTMLMediaElement gain (perceptual / log-ish).
+ * Linear amp feels “stuck” quiet until the top of the slider.
+ * @param {number} ui
+ */
+function uiToGain(ui) {
+  const x = Math.min(1, Math.max(0, ui));
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  // ~60 dB range: gain = 10^((x-1)*3) ≈ silent at 0, full at 1
+  return 10 ** ((x - 1) * 3);
+}
+
 function applyVolume() {
-  const next = volumeLevel;
+  const next = uiToGain(volumeLevel);
   // Force absolute level; do not read audio.volume back into state.
   if (audio.muted) audio.muted = false;
-  if (audio.volume !== next) {
+  if (Math.abs(audio.volume - next) > 0.0005) {
     audio.volume = next;
   }
 }
@@ -173,7 +186,7 @@ audio.addEventListener('play', () => {
 
 audio.addEventListener('volumechange', () => {
   // If the browser resets volume on stream swap, push our level back.
-  if (Math.abs(audio.volume - volumeLevel) > 0.001) {
+  if (Math.abs(audio.volume - uiToGain(volumeLevel)) > 0.001) {
     applyVolume();
   }
 });
