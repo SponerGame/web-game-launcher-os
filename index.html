@@ -135,8 +135,13 @@
             var raw = localStorage.getItem('webos_save');
             if (raw) {
               var parsed = JSON.parse(raw);
-              if (parsed && BOOT_THEMES[parsed.theme]) id = parsed.theme;
-              if (parsed && Number.isFinite(Number(parsed.radius))) radius = Number(parsed.radius);
+              var pref = parsed;
+              if (parsed && parsed.version === 2 && parsed.profiles) {
+                var active = parsed.activeProfile || 'гость';
+                pref = parsed.profiles[active] || parsed.profiles[Object.keys(parsed.profiles)[0]] || parsed;
+              }
+              if (pref && BOOT_THEMES[pref.theme]) id = pref.theme;
+              if (pref && Number.isFinite(Number(pref.radius))) radius = Number(pref.radius);
             }
           } catch (e) {}
           var t = BOOT_THEMES[id];

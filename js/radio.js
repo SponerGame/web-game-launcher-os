@@ -33,7 +33,10 @@ audio.preload = 'none';
 
 let index = 0;
 let playing = false;
+/** Absolute user volume 0..1. Never derived from audio.volume. */
 let volumeLevel = 0.75;
+/** @type {number | null} */
+let volumeGuard = null;
 /** @type {Set<() => void>} */
 const listeners = new Set();
 
@@ -42,7 +45,31 @@ function notify() {
 }
 
 function applyVolume() {
-  audio.volume = volumeLevel;
+  const next = volumeLevel;
+  // Force absolute level; do not read audio.volume back into state.
+  if (audio.muted) audio.muted = false;
+  if (audio.volume !== next) {
+    audio.volume = next;
+  }
+}
+
+function stopVolumeGuard() {
+  if (volumeGuard != null) {
+    clearInterval(volumeGuard);
+    volumeGuard = null;
+  }
+}
+
+/** Re-assert volume for a while after src/play changes (browsers may reset it). */
+function armVolumeGuard() {
+  stopVolumeGuard();
+  applyVolume();
+  let ticks = 0;
+  volumeGuard = window.setInterval(() => {
+    applyVolume();
+    ticks += 1;
+    if (ticks >= 60) stopVolumeGuard();
+  }, 50);
 }
 
 /**
@@ -55,7 +82,7 @@ function setIndex(next) {
   audio.pause();
   playing = false;
   audio.src = station.url;
-  applyVolume();
+  armVolumeGuard();
   notify();
   if (wasPlaying) {
     void play().catch(() => {
@@ -86,7 +113,7 @@ export function subscribeRadio(fn) {
 
 export async function play() {
   if (!audio.src) audio.src = STATIONS[index].url;
-  applyVolume();
+  armVolumeGuard();
   await audio.play();
   applyVolume();
   playing = true;
@@ -119,19 +146,36 @@ export function prevStation() {
  * @param {number} value 0..1
  */
 export function setRadioVolume(value) {
-  volumeLevel = Math.min(1, Math.max(0, Number(value) || 0));
+  const n = Number(value);
+  // Reject non-finite; keep previous level instead of collapsing to 0.
+  if (!Number.isFinite(n)) {
+    applyVolume();
+    return;
+  }
+  volumeLevel = Math.min(1, Math.max(0, n));
   applyVolume();
 }
 
-// Some browsers reset element.volume after src / buffer changes.
 audio.addEventListener('loadstart', applyVolume);
 audio.addEventListener('loadedmetadata', applyVolume);
-audio.addEventListener('playing', applyVolume);
+audio.addEventListener('loadeddata', applyVolume);
+audio.addEventListener('canplay', applyVolume);
+audio.addEventListener('playing', () => {
+  applyVolume();
+  armVolumeGuard();
+});
 
 audio.addEventListener('play', () => {
   applyVolume();
   playing = true;
   notify();
+});
+
+audio.addEventListener('volumechange', () => {
+  // If the browser resets volume on stream swap, push our level back.
+  if (Math.abs(audio.volume - volumeLevel) > 0.001) {
+    applyVolume();
+  }
 });
 
 audio.addEventListener('error', () => {

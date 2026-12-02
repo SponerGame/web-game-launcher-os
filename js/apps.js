@@ -1,5 +1,13 @@
+import {
+  createProfile,
+  deleteProfile,
+  getState,
+  renameProfile,
+  subscribe,
+  switchProfile,
+  update,
+} from './state.js';
 import { THEMES } from './themes.js';
-import { getState, subscribe, update } from './state.js';
 import { WIDGETS } from './widgets.js';
 import { openWindow } from './windows.js';
 
@@ -26,13 +34,13 @@ export const APPS = [
     dock: true,
     kind: 'native',
     width: 420,
-    height: 720,
+    height: 760,
     open: () =>
       openWindow({
         id: 'settings',
         title: 'Настройки',
         width: 440,
-        height: 720,
+        height: 760,
         body: buildSettings(),
       }),
   },
@@ -103,10 +111,23 @@ function buildSettings() {
   const render = () => {
     const s = getState();
     root.innerHTML = `
-      <label class="field">
+      <div class="field">
         <span>Профиль</span>
-        <input class="field__input" id="set-profile" maxlength="24" value="${escapeAttr(s.profile)}" />
-      </label>
+        <select class="field__input" id="profile-select">
+          ${s.profiles
+            .map(
+              (name) =>
+                `<option value="${escapeAttr(name)}"${name === s.profile ? ' selected' : ''}>${escapeHtml(name)}</option>`,
+            )
+            .join('')}
+        </select>
+        <div class="profile-actions">
+          <input class="field__input" id="profile-name" maxlength="24" value="${escapeAttr(s.profile)}" />
+          <button type="button" class="chip-btn" id="profile-rename">переим.</button>
+          <button type="button" class="chip-btn" id="profile-create">+</button>
+          <button type="button" class="chip-btn" id="profile-delete" ${s.profiles.length <= 1 ? 'disabled' : ''}>×</button>
+        </div>
+      </div>
 
       <div class="field">
         <span>Цветовой профиль</span>
@@ -133,7 +154,7 @@ function buildSettings() {
         <input class="field__range" id="set-brightness" type="range" min="40" max="100" value="${Math.round(s.brightness * 100)}" />
       </label>
 
-      <p class="app-hint">Окна можно тянуть за угол. Виджеты включаются здесь и сохраняются в профиле.</p>
+      <p class="app-hint">Тема, виджеты, громкость и скругление хранятся в активном профиле. Переключение профиля подставляет его настройки.</p>
     `;
 
     const grid = root.querySelector('#theme-grid');
@@ -181,9 +202,25 @@ function buildSettings() {
       }
     }
 
-    root.querySelector('#set-profile')?.addEventListener('change', (e) => {
-      const t = /** @type {HTMLInputElement} */ (e.target);
-      update({ profile: t.value.trim() || 'гость' });
+    root.querySelector('#profile-select')?.addEventListener('change', (e) => {
+      const t = /** @type {HTMLSelectElement} */ (e.target);
+      switchProfile(t.value);
+    });
+
+    root.querySelector('#profile-rename')?.addEventListener('click', () => {
+      const input = /** @type {HTMLInputElement | null} */ (root.querySelector('#profile-name'));
+      if (!input) return;
+      renameProfile(input.value);
+    });
+
+    root.querySelector('#profile-create')?.addEventListener('click', () => {
+      const input = /** @type {HTMLInputElement | null} */ (root.querySelector('#profile-name'));
+      const name = (input?.value || '').trim() || `профиль ${getState().profiles.length + 1}`;
+      createProfile(name);
+    });
+
+    root.querySelector('#profile-delete')?.addEventListener('click', () => {
+      deleteProfile(getState().profile);
     });
 
     root.querySelector('#set-radius')?.addEventListener('input', (e) => {

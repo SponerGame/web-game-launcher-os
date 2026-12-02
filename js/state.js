@@ -3,58 +3,96 @@ import { THEME_IDS } from './themes.js';
 import { defaultWidgets, sanitizeWidgets } from './widgets.js';
 
 export const SAVE_KEY = 'webos_save';
+export const DEFAULT_PROFILE = 'гость';
 
-const base = () => ({
-  version: 1,
-  profile: 'гость',
-  theme: 'sage',
-  radius: RADIUS_SCALE_DEFAULT,
-  volume: 0.75,
-  brightness: 1,
-  widgets: defaultWidgets(),
-  notes: '',
-  points: 0,
-  achievements: [],
-  unlocked: [],
-});
+/**
+ * @typedef {{
+ *   theme: string,
+ *   radius: number,
+ *   volume: number,
+ *   brightness: number,
+ *   widgets: Record<string, boolean>,
+ *   notes: string,
+ *   points: number,
+ *   achievements: { id: string, title: string, at: string }[],
+ *   unlocked: string[],
+ * }} ProfileData
+ */
 
-let state = load();
+/**
+ * @typedef {{
+ *   version: 2,
+ *   activeProfile: string,
+ *   profiles: Record<string, ProfileData>,
+ * }} Store
+ */
+
+/**
+ * Flattened view used by the rest of the OS.
+ * @typedef {ProfileData & { profile: string, profiles: string[] }} AppState
+ */
+
+/** @returns {ProfileData} */
+function baseProfile() {
+  return {
+    theme: 'sage',
+    radius: RADIUS_SCALE_DEFAULT,
+    volume: 0.75,
+    brightness: 1,
+    widgets: defaultWidgets(),
+    notes: '',
+    points: 0,
+    achievements: [],
+    unlocked: [],
+  };
+}
+
+/** @returns {Store} */
+function emptyStore() {
+  return {
+    version: 2,
+    activeProfile: DEFAULT_PROFILE,
+    profiles: {
+      [DEFAULT_PROFILE]: baseProfile(),
+    },
+  };
+}
+
+/** @type {Store} */
+let store = loadStore();
 const listeners = new Set();
 
-function load() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return base();
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return base();
-    return sanitize({ ...base(), ...parsed });
-  } catch {
-    return base();
-  }
+function clamp(n, min, max) {
+  return Math.min(max, Math.max(min, n));
+}
+
+/** @param {string} name */
+function normalizeProfileName(name) {
+  return String(name || '').trim().slice(0, 24) || DEFAULT_PROFILE;
 }
 
 /**
- * @param {ReturnType<typeof base>} next
+ * @param {Partial<ProfileData> & Record<string, unknown>} raw
+ * @returns {ProfileData}
  */
-function sanitize(next) {
-  const volume = Number(next.volume);
-  const brightness = Number(next.brightness);
-  const radius = Number(next.radius);
-  const points = Number(next.points);
+function sanitizeProfile(raw) {
+  const base = baseProfile();
+  const volume = Number(raw.volume);
+  const brightness = Number(raw.brightness);
+  const radius = Number(raw.radius);
+  const points = Number(raw.points);
   return {
-    version: 1,
-    profile: String(next.profile || 'гость').slice(0, 24) || 'гость',
-    theme: THEME_IDS.includes(next.theme) ? next.theme : 'sage',
+    theme: THEME_IDS.includes(/** @type {string} */ (raw.theme)) ? /** @type {string} */ (raw.theme) : base.theme,
     radius: Number.isFinite(radius)
       ? Math.round(clamp(radius, RADIUS_SCALE_MIN, RADIUS_SCALE_MAX))
-      : RADIUS_SCALE_DEFAULT,
-    volume: Number.isFinite(volume) ? clamp(volume, 0, 1) : 0.75,
-    brightness: Number.isFinite(brightness) ? clamp(brightness, 0.4, 1) : 1,
-    widgets: sanitizeWidgets(next.widgets),
-    notes: String(next.notes || '').slice(0, 20000),
+      : base.radius,
+    volume: Number.isFinite(volume) ? clamp(volume, 0, 1) : base.volume,
+    brightness: Number.isFinite(brightness) ? clamp(brightness, 0.4, 1) : base.brightness,
+    widgets: sanitizeWidgets(raw.widgets),
+    notes: String(raw.notes || '').slice(0, 20000),
     points: Number.isFinite(points) ? Math.max(0, Math.floor(points)) : 0,
-    achievements: Array.isArray(next.achievements)
-      ? next.achievements
+    achievements: Array.isArray(raw.achievements)
+      ? raw.achievements
           .filter((item) => item && typeof item.id === 'string' && item.id)
           .slice(0, 100)
           .map((item) => ({
@@ -63,32 +101,174 @@ function sanitize(next) {
             at: String(item.at || ''),
           }))
       : [],
-    unlocked: Array.isArray(next.unlocked)
-      ? [...new Set(next.unlocked.filter((id) => typeof id === 'string' && id).map((id) => id.slice(0, 64)))].slice(0, 100)
+    unlocked: Array.isArray(raw.unlocked)
+      ? [...new Set(raw.unlocked.filter((id) => typeof id === 'string' && id).map((id) => id.slice(0, 64)))].slice(
+          0,
+          100,
+        )
       : [],
   };
 }
 
-function clamp(n, min, max) {
-  return Math.min(max, Math.max(min, n));
+/**
+ * @param {unknown} raw
+ * @returns {Store}
+ */
+function migrate(raw) {
+  if (!raw || typeof raw !== 'object') return emptyStore();
+  const data = /** @type {Record<string, unknown>} */ (raw);
+
+  if (data.version === 2 && data.profiles && typeof data.profiles === 'object') {
+    /** @type {Record<string, ProfileData>} */
+    const profiles = {};
+    for (const [name, value] of Object.entries(/** @type {Record<string, unknown>} */ (data.profiles))) {
+      const key = normalizeProfileName(name);
+      if (!value || typeof value !== 'object') continue;
+      profiles[key] = sanitizeProfile(/** @type {Partial<ProfileData>} */ (value));
+    }
+    if (!Object.keys(profiles).length) return emptyStore();
+    const active = normalizeProfileName(/** @type {string} */ (data.activeProfile));
+    return {
+      version: 2,
+      activeProfile: profiles[active] ? active : Object.keys(profiles)[0],
+      profiles,
+    };
+  }
+
+  // v1 flat save → single profile
+  const name = normalizeProfileName(/** @type {string} */ (data.profile) || DEFAULT_PROFILE);
+  return {
+    version: 2,
+    activeProfile: name,
+    profiles: {
+      [name]: sanitizeProfile(/** @type {Partial<ProfileData>} */ (data)),
+    },
+  };
 }
 
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return emptyStore();
+    return migrate(JSON.parse(raw));
+  } catch {
+    return emptyStore();
+  }
+}
+
+function persist() {
+  localStorage.setItem(SAVE_KEY, JSON.stringify(store));
+}
+
+function emit() {
+  const snapshot = getState();
+  for (const fn of listeners) fn(snapshot);
+}
+
+function activeData() {
+  return store.profiles[store.activeProfile] || baseProfile();
+}
+
+/** @returns {AppState} */
 export function getState() {
-  return state;
+  const data = activeData();
+  return {
+    profile: store.activeProfile,
+    profiles: Object.keys(store.profiles).sort((a, b) => a.localeCompare(b, 'ru')),
+    ...data,
+  };
 }
 
 /**
- * @param {Partial<ReturnType<typeof base>>} patch
+ * Patch fields of the active profile, or switch profile via { profile }.
+ * @param {Partial<ProfileData> & { profile?: string }} patch
  */
 export function update(patch) {
-  state = sanitize({ ...state, ...patch });
-  localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-  for (const fn of listeners) fn(state);
-  return state;
+  if (patch.profile != null) {
+    const name = normalizeProfileName(patch.profile);
+    if (!store.profiles[name]) {
+      store.profiles[name] = baseProfile();
+    }
+    store.activeProfile = name;
+    const { profile: _ignored, ...rest } = patch;
+    if (Object.keys(rest).length) {
+      store.profiles[name] = sanitizeProfile({ ...store.profiles[name], ...rest });
+    }
+  } else {
+    const current = activeData();
+    store.profiles[store.activeProfile] = sanitizeProfile({ ...current, ...patch });
+  }
+  persist();
+  emit();
+  return getState();
 }
 
 /**
- * @param {(s: ReturnType<typeof base>) => void} fn
+ * @param {string} name
+ */
+export function createProfile(name) {
+  const key = normalizeProfileName(name);
+  if (!store.profiles[key]) {
+    store.profiles[key] = baseProfile();
+  }
+  store.activeProfile = key;
+  persist();
+  emit();
+  return getState();
+}
+
+/**
+ * @param {string} name
+ */
+export function switchProfile(name) {
+  const key = normalizeProfileName(name);
+  if (!store.profiles[key]) return getState();
+  store.activeProfile = key;
+  persist();
+  emit();
+  return getState();
+}
+
+/**
+ * @param {string} nextName
+ */
+export function renameProfile(nextName) {
+  const from = store.activeProfile;
+  const to = normalizeProfileName(nextName);
+  if (from === to) return getState();
+  if (store.profiles[to]) {
+    // merge target exists → just switch
+    store.activeProfile = to;
+    persist();
+    emit();
+    return getState();
+  }
+  store.profiles[to] = store.profiles[from];
+  delete store.profiles[from];
+  store.activeProfile = to;
+  persist();
+  emit();
+  return getState();
+}
+
+/**
+ * @param {string} name
+ */
+export function deleteProfile(name) {
+  const key = normalizeProfileName(name);
+  const ids = Object.keys(store.profiles);
+  if (ids.length <= 1 || !store.profiles[key]) return getState();
+  delete store.profiles[key];
+  if (store.activeProfile === key) {
+    store.activeProfile = Object.keys(store.profiles)[0];
+  }
+  persist();
+  emit();
+  return getState();
+}
+
+/**
+ * @param {(s: AppState) => void} fn
  */
 export function subscribe(fn) {
   listeners.add(fn);
@@ -99,11 +279,12 @@ export function subscribe(fn) {
  * @param {{ id: string, title?: string }} achievement
  */
 export function unlockAchievement(achievement) {
-  if (!achievement?.id) return state;
-  if (state.achievements.some((a) => a.id === achievement.id)) return state;
+  const s = getState();
+  if (!achievement?.id) return s;
+  if (s.achievements.some((a) => a.id === achievement.id)) return s;
   return update({
     achievements: [
-      ...state.achievements,
+      ...s.achievements,
       {
         id: achievement.id,
         title: achievement.title || achievement.id,
@@ -118,6 +299,6 @@ export function unlockAchievement(achievement) {
  */
 export function addPoints(amount) {
   const n = Math.floor(Number(amount) || 0);
-  if (!n) return state;
-  return update({ points: state.points + n });
+  if (!n) return getState();
+  return update({ points: getState().points + n });
 }
