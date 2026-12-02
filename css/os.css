@@ -59,7 +59,7 @@ button {
   height: 42vmin;
   right: 12%;
   top: 18%;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: radial-gradient(circle, rgba(255, 220, 140, 0.18), transparent 68%);
   filter: blur(8px);
   animation: drift 18s ease-in-out infinite alternate;
@@ -120,7 +120,7 @@ button {
 .media__art {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: calc(var(--radius-widget) - 4px);
+  border-radius: var(--radius-md);
   background:
     radial-gradient(circle at 30% 30%, var(--accent-soft), transparent 50%),
     var(--surface-soft);
@@ -202,7 +202,7 @@ button {
 .petal {
   width: 92px;
   height: 92px;
-  border-radius: 34% 40% 36% 42%;
+  border-radius: var(--radius-petal);
   background: var(--surface);
   border: var(--border);
   box-shadow: var(--shadow);
@@ -215,7 +215,7 @@ button {
 }
 
 .petal:nth-child(2) {
-  border-radius: 40% 34% 42% 36%;
+  border-radius: var(--radius-petal-alt);
   animation-delay: -2s;
 }
 
@@ -284,7 +284,7 @@ button {
 .shortcut__icon {
   width: 54px;
   height: 54px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   border: var(--border-strong);
   box-shadow: var(--shadow);
@@ -395,7 +395,7 @@ button {
   appearance: none;
   width: 18px;
   height: 18px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--accent);
   border: 2px solid var(--accent-text);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
@@ -520,7 +520,7 @@ button {
 .os-window__btn {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface);
   border: var(--border);
   line-height: 1;
@@ -571,7 +571,7 @@ button {
 .dock__btn {
   width: 42px;
   height: 42px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface-soft);
   border: var(--border);
   display: grid;
@@ -590,7 +590,7 @@ button {
   bottom: 4px;
   width: 5px;
   height: 5px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--accent);
 }
 
@@ -668,7 +668,7 @@ button {
 .field__input,
 .notes-area {
   width: 100%;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: var(--border);
   background: var(--surface);
   padding: 10px 12px;
@@ -701,7 +701,7 @@ button {
 .theme-swatch {
   text-align: left;
   padding: 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   border: var(--border);
   display: grid;
@@ -719,7 +719,7 @@ button {
   grid-template-rows: 1fr 1fr;
   width: 72px;
   height: 72px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   border: 2px solid rgba(0, 0, 0, 0.35);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
@@ -795,7 +795,7 @@ button {
   gap: 10px;
   align-items: flex-start;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   border: var(--border);
 }

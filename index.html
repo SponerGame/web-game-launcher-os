@@ -34,7 +34,7 @@
       #boot .mark {
         width: 52px;
         height: 52px;
-        border-radius: 12px;
+        border-radius: var(--radius-md, 12px);
         border: 2px solid var(--boot-fg, #c8e6c8);
         display: grid;
         place-items: center;
@@ -56,7 +56,7 @@
         width: 120px;
         height: 4px;
         margin: 14px auto 0;
-        border-radius: 99px;
+        border-radius: var(--radius-pill, 999px);
         background: color-mix(in srgb, var(--boot-fg, #c8e6c8) 18%, transparent);
         overflow: hidden;
       }
@@ -65,7 +65,7 @@
         height: 100%;
         width: 35%;
         background: var(--boot-accent, #e6c84a);
-        border-radius: 99px;
+        border-radius: var(--radius-pill, 999px);
         animation: slide 0.9s ease-in-out infinite;
       }
       @keyframes pulse {
@@ -110,13 +110,33 @@
           lilac: { bg0: '#1a1428', bg1: '#c4a8e8', fg: '#efe6ff', accent: '#ffb3e0', mark: '#1a1028' },
         };
 
+        function applyBootRadii(scale) {
+          var t = Math.min(1, Math.max(0, (Number(scale) || 40) / 100));
+          function px(min, max) {
+            return Math.round(min + (max - min) * t) + 'px';
+          }
+          var root = document.documentElement;
+          root.style.setProperty('--radius-xs', px(0, 10));
+          root.style.setProperty('--radius-sm', px(2, 14));
+          root.style.setProperty('--radius-md', px(4, 18));
+          root.style.setProperty('--radius-widget', px(4, 28));
+          root.style.setProperty('--radius-window', px(2, 20));
+          root.style.setProperty('--radius-control', px(2, 12));
+          root.style.setProperty('--radius-pill', t < 0.18 ? px(2, 12) : '999px');
+          root.style.setProperty('--radius-circle', '50%');
+          root.style.setProperty('--radius-petal', t >= 0.28 ? '34% 40% 36% 42%' : px(4, 16));
+          root.style.setProperty('--radius-petal-alt', t >= 0.28 ? '40% 34% 42% 36%' : px(4, 16));
+        }
+
         function applyBootTheme() {
           var id = 'sage';
+          var radius = 40;
           try {
             var raw = localStorage.getItem('webos_save');
             if (raw) {
               var parsed = JSON.parse(raw);
               if (parsed && BOOT_THEMES[parsed.theme]) id = parsed.theme;
+              if (parsed && Number.isFinite(Number(parsed.radius))) radius = Number(parsed.radius);
             }
           } catch (e) {}
           var t = BOOT_THEMES[id];
@@ -126,6 +146,7 @@
           root.style.setProperty('--boot-fg', t.fg);
           root.style.setProperty('--boot-accent', t.accent);
           root.style.setProperty('--boot-mark', t.mark);
+          applyBootRadii(radius);
         }
 
         function setStatus(text) {

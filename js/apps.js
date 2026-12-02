@@ -25,13 +25,13 @@ export const APPS = [
     dock: true,
     kind: 'native',
     width: 420,
-    height: 620,
+    height: 680,
     open: () =>
       openWindow({
         id: 'settings',
         title: 'Настройки',
         width: 420,
-        height: 620,
+        height: 680,
         body: buildSettings(),
       }),
   },
@@ -113,6 +113,11 @@ function buildSettings() {
       </div>
 
       <label class="field">
+        <span>Скругление <em id="radius-label">${s.radius}</em></span>
+        <input class="field__range" id="set-radius" type="range" min="0" max="100" value="${s.radius}" />
+      </label>
+
+      <label class="field">
         <span>Громкость <em id="vol-label">${Math.round(s.volume * 100)}%</em></span>
         <input class="field__range" id="set-volume" type="range" min="0" max="100" value="${Math.round(s.volume * 100)}" />
       </label>
@@ -122,7 +127,7 @@ function buildSettings() {
         <input class="field__range" id="set-brightness" type="range" min="40" max="100" value="${Math.round(s.brightness * 100)}" />
       </label>
 
-      <p class="app-hint">Все акценты, стёкла и рамки окон берутся из профиля. Игры получат тему через postMessage.</p>
+      <p class="app-hint">Цвета — из профиля, скругления — общим слайдером. Игры получат тему и radius через postMessage.</p>
     `;
 
     const grid = root.querySelector('#theme-grid');
@@ -151,6 +156,13 @@ function buildSettings() {
     root.querySelector('#set-profile')?.addEventListener('change', (e) => {
       const t = /** @type {HTMLInputElement} */ (e.target);
       update({ profile: t.value.trim() || 'гость' });
+    });
+
+    root.querySelector('#set-radius')?.addEventListener('input', (e) => {
+      const t = /** @type {HTMLInputElement} */ (e.target);
+      update({ radius: Number(t.value) });
+      const label = root.querySelector('#radius-label');
+      if (label) label.textContent = t.value;
     });
 
     root.querySelector('#set-volume')?.addEventListener('input', (e) => {

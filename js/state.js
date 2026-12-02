@@ -1,3 +1,4 @@
+import { RADIUS_SCALE_DEFAULT, RADIUS_SCALE_MAX, RADIUS_SCALE_MIN } from './radii.js';
 import { THEME_IDS } from './themes.js';
 
 export const SAVE_KEY = 'webos_save';
@@ -6,6 +7,7 @@ const base = () => ({
   version: 1,
   profile: 'гость',
   theme: 'sage',
+  radius: RADIUS_SCALE_DEFAULT,
   volume: 0.75,
   brightness: 1,
   notes: '',
@@ -35,11 +37,15 @@ function load() {
 function sanitize(next) {
   const volume = Number(next.volume);
   const brightness = Number(next.brightness);
+  const radius = Number(next.radius);
   const points = Number(next.points);
   return {
     version: 1,
     profile: String(next.profile || 'гость').slice(0, 24) || 'гость',
     theme: THEME_IDS.includes(next.theme) ? next.theme : 'sage',
+    radius: Number.isFinite(radius)
+      ? Math.round(clamp(radius, RADIUS_SCALE_MIN, RADIUS_SCALE_MAX))
+      : RADIUS_SCALE_DEFAULT,
     volume: Number.isFinite(volume) ? clamp(volume, 0, 1) : 0.75,
     brightness: Number.isFinite(brightness) ? clamp(brightness, 0.4, 1) : 1,
     notes: String(next.notes || '').slice(0, 20000),

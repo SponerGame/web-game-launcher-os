@@ -35,6 +35,7 @@ export function hostSnapshot() {
   return {
     type: 'HOST_STATE',
     theme: s.theme,
+    radius: s.radius,
     volume: s.volume,
     profile: s.profile,
     points: s.points,

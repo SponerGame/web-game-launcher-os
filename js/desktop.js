@@ -9,6 +9,7 @@ import {
   subscribeRadio,
   toggle,
 } from './radio.js';
+import { applyRadii } from './radii.js';
 import { getState, subscribe, update } from './state.js';
 import { applyTheme } from './themes.js';
 import { focusWindow, isMinimized, isOpen, listOpen, minimizeWindow } from './windows.js';
@@ -20,9 +21,11 @@ let timerRaf = null;
 let timerStartedAt = 0;
 
 export function bootDesktop() {
-  applyTheme(getState().theme);
-  applyBrightness(getState().brightness);
-  setRadioVolume(getState().volume);
+  const initial = getState();
+  applyTheme(initial.theme);
+  applyRadii(initial.radius);
+  applyBrightness(initial.brightness);
+  setRadioVolume(initial.volume);
   renderDock();
   bindWidgets();
   bindRadio();
@@ -30,6 +33,7 @@ export function bootDesktop() {
   setInterval(tickClock, 1000);
   subscribe((s) => {
     applyTheme(s.theme);
+    applyRadii(s.radius);
     applyBrightness(s.brightness);
     setRadioVolume(s.volume);
     syncControlPanel(s);
