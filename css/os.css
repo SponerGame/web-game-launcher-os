@@ -130,6 +130,18 @@ button {
   font-size: 42px;
   color: var(--text-dim);
   margin-bottom: 14px;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.media__art.is-playing {
+  color: var(--accent);
+  animation: art-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes art-pulse {
+  50% {
+    transform: scale(1.03);
+  }
 }
 
 .media__meta {
@@ -462,6 +474,12 @@ button {
 
 .os-window.is-restoring {
   animation: win-restore 0.28s ease forwards;
+}
+
+.os-window.is-ready {
+  opacity: 1;
+  transform: none;
+  animation: none;
 }
 
 .os-window.is-minimized {

@@ -1,5 +1,14 @@
 import { APPS, launchApp } from './apps.js';
 import { onBridgeMessage } from './bridge.js';
+import {
+  getRadio,
+  nextStation,
+  pause,
+  prevStation,
+  setRadioVolume,
+  subscribeRadio,
+  toggle,
+} from './radio.js';
 import { getState, subscribe, update } from './state.js';
 import { applyTheme } from './themes.js';
 import { focusWindow, isMinimized, isOpen, listOpen, minimizeWindow } from './windows.js';
@@ -13,13 +22,16 @@ let timerStartedAt = 0;
 export function bootDesktop() {
   applyTheme(getState().theme);
   applyBrightness(getState().brightness);
+  setRadioVolume(getState().volume);
   renderDock();
   bindWidgets();
+  bindRadio();
   tickClock();
   setInterval(tickClock, 1000);
   subscribe((s) => {
     applyTheme(s.theme);
     applyBrightness(s.brightness);
+    setRadioVolume(s.volume);
     syncControlPanel(s);
     const profileEl = document.getElementById('profile-chip');
     if (profileEl) profileEl.textContent = s.profile;
@@ -34,6 +46,21 @@ export function bootDesktop() {
   });
 
   document.addEventListener('webos:windows', () => renderDock());
+}
+
+/**
+ * @param {string} id
+ */
+function toggleApp(id) {
+  if (!isOpen(id)) {
+    launchApp(id);
+    return;
+  }
+  if (isMinimized(id)) {
+    focusWindow(id);
+    return;
+  }
+  minimizeWindow(id);
 }
 
 function applyBrightness(value) {
@@ -52,38 +79,24 @@ function renderDock() {
     btn.className = `dock__btn${open.has(app.id) ? ' is-open' : ''}`;
     btn.title = app.title;
     btn.innerHTML = `<span>${app.icon}</span>`;
-    btn.addEventListener('click', () => {
-      if (!isOpen(app.id)) {
-        launchApp(app.id);
-        return;
-      }
-      if (isMinimized(app.id)) {
-        focusWindow(app.id);
-        return;
-      }
-      minimizeWindow(app.id);
-    });
+    btn.addEventListener('click', () => toggleApp(app.id));
     dock.appendChild(btn);
   }
 }
 
 function bindWidgets() {
-  document.getElementById('btn-play')?.addEventListener('click', () => {
-    toast('плеер · демо (без трека)');
-  });
-
   document.getElementById('btn-timer')?.addEventListener('click', toggleTimer);
 
   document.querySelectorAll('[data-launch]').forEach((el) => {
-    el.addEventListener('dblclick', () => {
+    el.addEventListener('click', () => {
       const id = el.getAttribute('data-launch');
-      if (id) launchApp(id);
+      if (id) toggleApp(id);
     });
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         const id = el.getAttribute('data-launch');
-        if (id) launchApp(id);
+        if (id) toggleApp(id);
       }
     });
   });
@@ -102,6 +115,37 @@ function bindWidgets() {
   });
 
   syncControlPanel(getState());
+}
+
+function bindRadio() {
+  const playBtn = document.getElementById('btn-play');
+  const prevBtn = document.getElementById('btn-prev');
+  const nextBtn = document.getElementById('btn-next');
+
+  playBtn?.addEventListener('click', () => {
+    void toggle().catch(() => {
+      toast('радио · не удалось запустить поток');
+      pause();
+      paintRadio();
+    });
+  });
+  prevBtn?.addEventListener('click', () => prevStation());
+  nextBtn?.addEventListener('click', () => nextStation());
+
+  subscribeRadio(paintRadio);
+  paintRadio();
+}
+
+function paintRadio() {
+  const { station, playing } = getRadio();
+  const title = document.getElementById('radio-title');
+  const genre = document.getElementById('radio-genre');
+  const playBtn = document.getElementById('btn-play');
+  const art = document.querySelector('.media__art');
+  if (title) title.textContent = station.title;
+  if (genre) genre.textContent = station.genre;
+  if (playBtn) playBtn.textContent = playing ? '❚❚' : '▸';
+  if (art instanceof HTMLElement) art.classList.toggle('is-playing', playing);
 }
 
 /**

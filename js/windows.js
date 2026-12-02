@@ -18,6 +18,27 @@ export function isMinimized(id) {
 }
 
 /**
+ * @param {HTMLElement} win
+ * @param {(event?: AnimationEvent) => void} fn
+ */
+function onWindowAnimationEnd(win, fn) {
+  const handler = (event) => {
+    if (event.target !== win) return;
+    win.removeEventListener('animationend', handler);
+    fn(event);
+  };
+  win.addEventListener('animationend', handler);
+}
+
+/**
+ * @param {HTMLElement} win
+ */
+function markReady(win) {
+  win.classList.remove('is-minimizing', 'is-restoring');
+  win.classList.add('is-ready');
+}
+
+/**
  * @param {string} id
  */
 export function minimizeWindow(id) {
@@ -25,18 +46,14 @@ export function minimizeWindow(id) {
   if (!win) return;
   if (win.classList.contains('is-minimized') || win.classList.contains('is-minimizing')) return;
 
-  win.classList.remove('is-focused', 'is-restoring');
+  win.classList.remove('is-focused', 'is-restoring', 'is-ready');
   win.classList.add('is-minimizing');
 
-  const finish = (event) => {
-    if (event && event.target !== win) return;
-    win.removeEventListener('animationend', finish);
+  onWindowAnimationEnd(win, () => {
     win.classList.remove('is-minimizing');
     win.classList.add('is-minimized');
     document.dispatchEvent(new CustomEvent('webos:windows', { detail: listOpen() }));
-  };
-
-  win.addEventListener('animationend', finish);
+  });
 }
 
 /**
@@ -49,16 +66,12 @@ export function focusWindow(id) {
     win.classList.contains('is-minimized') || win.classList.contains('is-minimizing');
   win.classList.remove('is-minimized', 'is-minimizing');
   if (wasMinimized) {
-    win.classList.remove('is-restoring');
-    // force reflow so restore animation restarts
+    win.classList.remove('is-ready', 'is-restoring');
     void win.offsetWidth;
     win.classList.add('is-restoring');
-    const clear = (event) => {
-      if (event && event.target !== win) return;
-      win.removeEventListener('animationend', clear);
-      win.classList.remove('is-restoring');
-    };
-    win.addEventListener('animationend', clear);
+    onWindowAnimationEnd(win, () => markReady(win));
+  } else {
+    win.classList.add('is-ready');
   }
   zCounter += 1;
   win.style.zIndex = String(zCounter);
@@ -166,6 +179,8 @@ export function openWindow(opts) {
     e.stopPropagation();
     minimizeWindow(opts.id);
   });
+
+  onWindowAnimationEnd(win, () => markReady(win));
 
   enableDrag(win, win.querySelector('[data-drag]'));
   layer.appendChild(win);
