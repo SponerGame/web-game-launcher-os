@@ -36,6 +36,14 @@ button {
   filter: brightness(var(--brightness, 1));
 }
 
+/* Author display:flex/grid otherwise wins over the hidden attribute. */
+[data-widget][hidden],
+[data-widget].is-widget-off,
+.col[hidden],
+.dock__clock[hidden] {
+  display: none !important;
+}
+
 .wallpaper {
   position: absolute;
   inset: 0;
