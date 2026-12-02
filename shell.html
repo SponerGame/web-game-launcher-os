@@ -1,0 +1,94 @@
+<div class="wallpaper" aria-hidden="true">
+  <div class="wallpaper__glow"></div>
+</div>
+
+<div class="stage">
+  <div class="col col--left">
+    <section class="widget widget--media" aria-label="Плеер">
+      <div class="media__art">♪</div>
+      <div class="media__meta">
+        <strong>ambient loop</strong>
+        <span>webos · demo radio</span>
+      </div>
+      <div class="media__controls">
+        <button type="button" class="chip-btn" aria-label="Назад">‹</button>
+        <button type="button" class="chip-btn chip-btn--accent" id="btn-play" aria-label="Play">▸</button>
+        <button type="button" class="chip-btn" aria-label="Вперёд">›</button>
+      </div>
+    </section>
+
+    <div class="cluster" aria-label="Часы">
+      <div class="petal">
+        <div>
+          <div class="petal__value" id="clock-date">--</div>
+          <div class="petal__label">date</div>
+        </div>
+      </div>
+      <div class="petal">
+        <div>
+          <div class="petal__value" id="clock-time">--:--</div>
+          <div class="petal__label">time</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pill" aria-label="Погода">
+      <span class="pill__icon">☀</span>
+      <span>14°</span>
+      <span style="color: var(--text-dim); font-weight: 500; font-size: 0.8rem">clear</span>
+    </div>
+
+    <div class="shortcut-row">
+      <button type="button" class="shortcut" data-launch="settings" tabindex="0">
+        <span class="shortcut__icon">⚙</span>
+        <span class="shortcut__label">settings</span>
+      </button>
+      <button type="button" class="shortcut" data-launch="notes" tabindex="0">
+        <span class="shortcut__icon">✎</span>
+        <span class="shortcut__label">notes</span>
+      </button>
+      <button type="button" class="shortcut" data-launch="games-folder" tabindex="0">
+        <span class="shortcut__icon">▶</span>
+        <span class="shortcut__label">games</span>
+      </button>
+      <button type="button" class="shortcut" data-launch="trophies" tabindex="0">
+        <span class="shortcut__icon">★</span>
+        <span class="shortcut__label">trophies</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="col col--right">
+    <section class="widget widget--timer" aria-label="Таймер">
+      <div class="timer__label">stopwatch</div>
+      <div class="timer__value" id="timer-readout">00:00.00</div>
+      <button type="button" class="chip-btn chip-btn--accent" id="btn-timer" style="width: 100%">start</button>
+    </section>
+
+    <section class="widget widget--panel" aria-label="Панель">
+      <div class="panel__temp">14° <small>inside</small></div>
+      <div id="profile-chip" class="profile-chip">гость</div>
+      <div class="toggle-row">
+        <button type="button" class="toggle" id="toggle-wifi">wifi</button>
+        <button type="button" class="toggle" id="toggle-bt">bt</button>
+      </div>
+      <label class="slider-field">
+        <span>volume</span>
+        <input id="slider-volume" type="range" min="0" max="100" value="75" />
+      </label>
+      <label class="slider-field">
+        <span>brightness</span>
+        <input id="slider-brightness" type="range" min="40" max="100" value="100" />
+      </label>
+    </section>
+  </div>
+</div>
+
+<div id="window-layer"></div>
+
+<nav class="dock" aria-label="Док">
+  <div class="dock__apps" id="dock-apps"></div>
+  <div class="dock__clock" id="dock-time">--:--</div>
+</nav>
+
+<div id="toast-host" aria-live="polite"></div>

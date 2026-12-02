@@ -1,0 +1,83 @@
+import { addPoints, getState, unlockAchievement, update } from './state.js';
+
+export const BRIDGE_SOURCE_OS = 'webos-host';
+export const BRIDGE_SOURCE_GAME = 'webos-game';
+
+/**
+ * @typedef {{ type: string, [key: string]: unknown }} BridgeMessage
+ */
+
+/** @type {Set<(msg: BridgeMessage, event: MessageEvent) => void>} */
+const handlers = new Set();
+
+/**
+ * @param {(msg: BridgeMessage, event: MessageEvent) => void} fn
+ */
+export function onBridgeMessage(fn) {
+  handlers.add(fn);
+  return () => handlers.delete(fn);
+}
+
+/**
+ * @param {Window} target
+ * @param {BridgeMessage} message
+ */
+export function postToFrame(target, message) {
+  if (!target) return;
+  target.postMessage({ source: BRIDGE_SOURCE_OS, ...message }, '*');
+}
+
+/**
+ * Snapshot that games can request on boot.
+ */
+export function hostSnapshot() {
+  const s = getState();
+  return {
+    type: 'HOST_STATE',
+    theme: s.theme,
+    volume: s.volume,
+    profile: s.profile,
+    points: s.points,
+    achievements: s.achievements.map((a) => a.id),
+    unlocked: s.unlocked,
+  };
+}
+
+function handleIncoming(msg, event) {
+  switch (msg.type) {
+    case 'READY':
+      if (event.source && 'postMessage' in event.source) {
+        postToFrame(/** @type {Window} */ (event.source), hostSnapshot());
+      }
+      break;
+    case 'ACHIEVEMENT':
+      unlockAchievement({
+        id: String(msg.id || ''),
+        title: String(msg.title || msg.id || ''),
+      });
+      break;
+    case 'POINTS':
+      addPoints(Number(msg.amount) || 0);
+      break;
+    case 'UNLOCK':
+      if (typeof msg.id === 'string' && msg.id) {
+        const unlocked = getState().unlocked;
+        if (!unlocked.includes(msg.id)) update({ unlocked: [...unlocked, msg.id] });
+      }
+      break;
+    case 'SET_VOLUME':
+      update({ volume: Number(msg.value) });
+      break;
+    default:
+      break;
+  }
+
+  for (const fn of handlers) fn(msg, event);
+}
+
+window.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || typeof data !== 'object') return;
+  if (data.source !== BRIDGE_SOURCE_GAME) return;
+  handleIncoming(/** @type {BridgeMessage} */ (data), event);
+});

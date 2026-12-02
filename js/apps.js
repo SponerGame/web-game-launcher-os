@@ -1,0 +1,270 @@
+import { THEMES } from './themes.js';
+import { getState, subscribe, update } from './state.js';
+import { openWindow } from './windows.js';
+
+/**
+ * @typedef {{
+ *   id: string,
+ *   title: string,
+ *   icon: string,
+ *   dock?: boolean,
+ *   kind: 'native' | 'game',
+ *   src?: string,
+ *   width?: number,
+ *   height?: number,
+ *   open: () => void,
+ * }} AppDef
+ */
+
+/** @type {AppDef[]} */
+export const APPS = [
+  {
+    id: 'settings',
+    title: 'Настройки',
+    icon: '⚙',
+    dock: true,
+    kind: 'native',
+    width: 440,
+    height: 520,
+    open: () =>
+      openWindow({
+        id: 'settings',
+        title: 'Настройки',
+        width: 440,
+        height: 520,
+        body: buildSettings(),
+      }),
+  },
+  {
+    id: 'notes',
+    title: 'Заметки',
+    icon: '✎',
+    dock: true,
+    kind: 'native',
+    width: 400,
+    height: 420,
+    open: () =>
+      openWindow({
+        id: 'notes',
+        title: 'Заметки',
+        width: 400,
+        height: 420,
+        body: buildNotes(),
+      }),
+  },
+  {
+    id: 'trophies',
+    title: 'Ачивки',
+    icon: '★',
+    dock: true,
+    kind: 'native',
+    width: 380,
+    height: 420,
+    open: () =>
+      openWindow({
+        id: 'trophies',
+        title: 'Ачивки',
+        width: 380,
+        height: 420,
+        body: buildTrophies(),
+      }),
+  },
+  {
+    id: 'games-folder',
+    title: 'Игры',
+    icon: '▶',
+    dock: true,
+    kind: 'native',
+    width: 360,
+    height: 280,
+    open: () =>
+      openWindow({
+        id: 'games-folder',
+        title: 'Игры',
+        width: 360,
+        height: 280,
+        body: buildGamesFolder(),
+      }),
+  },
+];
+
+/** @param {string} id */
+export function launchApp(id) {
+  const app = APPS.find((a) => a.id === id);
+  if (!app) return;
+  app.open();
+}
+
+function buildSettings() {
+  const root = document.createElement('div');
+  root.className = 'app-pane';
+
+  const render = () => {
+    const s = getState();
+    root.innerHTML = `
+      <label class="field">
+        <span>Профиль</span>
+        <input class="field__input" id="set-profile" maxlength="24" value="${escapeAttr(s.profile)}" />
+      </label>
+
+      <div class="field">
+        <span>Цветовой профиль</span>
+        <div class="theme-grid" id="theme-grid"></div>
+      </div>
+
+      <label class="field">
+        <span>Громкость <em id="vol-label">${Math.round(s.volume * 100)}%</em></span>
+        <input class="field__range" id="set-volume" type="range" min="0" max="100" value="${Math.round(s.volume * 100)}" />
+      </label>
+
+      <label class="field">
+        <span>Яркость <em id="bri-label">${Math.round(s.brightness * 100)}%</em></span>
+        <input class="field__range" id="set-brightness" type="range" min="40" max="100" value="${Math.round(s.brightness * 100)}" />
+      </label>
+
+      <p class="app-hint">Все акценты, стёкла и рамки окон берутся из профиля. Игры получат тему через postMessage.</p>
+    `;
+
+    const grid = root.querySelector('#theme-grid');
+    if (grid) {
+      for (const theme of Object.values(THEMES)) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `theme-swatch${s.theme === theme.id ? ' is-active' : ''}`;
+        btn.style.setProperty('--swatch', theme.vars['--accent'] || '#fff');
+        btn.style.setProperty('--swatch-bg', theme.vars['--surface-strong'] || '#111');
+        btn.innerHTML = `<strong>${escapeHtml(theme.label)}</strong><span>${escapeHtml(theme.hint)}</span>`;
+        btn.addEventListener('click', () => update({ theme: theme.id }));
+        grid.appendChild(btn);
+      }
+    }
+
+    root.querySelector('#set-profile')?.addEventListener('change', (e) => {
+      const t = /** @type {HTMLInputElement} */ (e.target);
+      update({ profile: t.value.trim() || 'гость' });
+    });
+
+    root.querySelector('#set-volume')?.addEventListener('input', (e) => {
+      const t = /** @type {HTMLInputElement} */ (e.target);
+      update({ volume: Number(t.value) / 100 });
+      const label = root.querySelector('#vol-label');
+      if (label) label.textContent = `${t.value}%`;
+    });
+
+    root.querySelector('#set-brightness')?.addEventListener('input', (e) => {
+      const t = /** @type {HTMLInputElement} */ (e.target);
+      update({ brightness: Number(t.value) / 100 });
+      const label = root.querySelector('#bri-label');
+      if (label) label.textContent = `${t.value}%`;
+    });
+  };
+
+  render();
+  const unsub = subscribe(() => {
+    if (!root.isConnected) {
+      unsub();
+      return;
+    }
+    const active = document.activeElement;
+    if (active && root.contains(active) && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+      const grid = root.querySelector('#theme-grid');
+      if (!grid) return;
+      const s = getState();
+      grid.querySelectorAll('.theme-swatch').forEach((el) => {
+        const btn = /** @type {HTMLElement} */ (el);
+        const label = btn.querySelector('strong')?.textContent || '';
+        const theme = Object.values(THEMES).find((t) => t.label === label);
+        btn.classList.toggle('is-active', theme?.id === s.theme);
+      });
+      return;
+    }
+    render();
+  });
+
+  return root;
+}
+
+function buildNotes() {
+  const root = document.createElement('div');
+  root.className = 'app-pane app-pane--fill';
+  const ta = document.createElement('textarea');
+  ta.className = 'notes-area';
+  ta.placeholder = 'мысли, пароли от сердца, тосты...';
+  ta.value = getState().notes;
+  ta.addEventListener('input', () => update({ notes: ta.value }));
+  root.appendChild(ta);
+  return root;
+}
+
+function buildTrophies() {
+  const root = document.createElement('div');
+  root.className = 'app-pane';
+
+  const render = () => {
+    const s = getState();
+    if (!s.achievements.length) {
+      root.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state__glyph">★</div>
+          <p>Пока пусто. Ачивки прилетят из игр через шину сообщений.</p>
+          <p class="app-hint">Очки: ${s.points}</p>
+        </div>
+      `;
+      return;
+    }
+    root.innerHTML = `
+      <div class="stat-pill">очки · ${s.points}</div>
+      <ul class="trophy-list">
+        ${s.achievements
+          .map(
+            (a) => `
+          <li>
+            <span class="trophy-list__icon">★</span>
+            <div>
+              <strong>${escapeHtml(a.title)}</strong>
+              <small>${a.at ? new Date(a.at).toLocaleString() : ''}</small>
+            </div>
+          </li>`,
+          )
+          .join('')}
+      </ul>
+    `;
+  };
+
+  render();
+  const unsub = subscribe(() => {
+    if (!root.isConnected) {
+      unsub();
+      return;
+    }
+    render();
+  });
+  return root;
+}
+
+function buildGamesFolder() {
+  const root = document.createElement('div');
+  root.className = 'app-pane';
+  root.innerHTML = `
+    <div class="empty-state">
+      <div class="empty-state__glyph">▶</div>
+      <p>Игры на Bevy появятся здесь позже.</p>
+      <p class="app-hint">Каждая соберётся в <code>games/&lt;id&gt;/</code> и откроется в iframe-окне.</p>
+    </div>
+  `;
+  return root;
+}
+
+/** @param {string} value */
+function escapeHtml(value) {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+/** @param {string} value */
+function escapeAttr(value) {
+  return escapeHtml(value).replaceAll("'", '&#39;');
+}

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WebOS</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #121810;
+        color: #c8e6c8;
+        font: 14px/1.3 system-ui, sans-serif;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(ellipse at 60% 40%, #2a3d2a, #121810 70%);
+        transition: opacity 0.35s ease, visibility 0.35s ease;
+      }
+      #boot.is-out {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      #boot .mark {
+        width: 52px;
+        height: 52px;
+        border-radius: 18px;
+        border: 2px solid #c8e6c8;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        margin: 0 auto 14px;
+        box-shadow: 0 0 0 1px #1a2010, 4px 4px 0 #0a0e0a;
+        animation: pulse 1.2s ease-in-out infinite;
+      }
+      #boot p {
+        margin: 0;
+        text-align: center;
+        opacity: 0.75;
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: lowercase;
+      }
+      #boot .bar {
+        width: 120px;
+        height: 4px;
+        margin: 14px auto 0;
+        border-radius: 99px;
+        background: rgba(200, 230, 200, 0.15);
+        overflow: hidden;
+      }
+      #boot .bar i {
+        display: block;
+        height: 100%;
+        width: 35%;
+        background: #e6c84a;
+        border-radius: 99px;
+        animation: slide 0.9s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        50% {
+          transform: scale(1.04);
+        }
+      }
+      @keyframes slide {
+        0% {
+          transform: translateX(-120%);
+        }
+        100% {
+          transform: translateX(340%);
+        }
+      }
+      #desktop[hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="boot" role="status" aria-live="polite">
+      <div>
+        <div class="mark">OS</div>
+        <p id="boot-status">loading</p>
+        <div class="bar" aria-hidden="true"><i></i></div>
+      </div>
+    </div>
+    <div id="desktop" hidden></div>
+    <script>
+      (function () {
+        var status = document.getElementById('boot-status');
+        var boot = document.getElementById('boot');
+        var desktop = document.getElementById('desktop');
+
+        function setStatus(text) {
+          if (status) status.textContent = text;
+        }
+
+        function loadStylesheet(href) {
+          return new Promise(function (resolve, reject) {
+            var link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = href;
+            link.onload = function () {
+              resolve();
+            };
+            link.onerror = function () {
+              reject(new Error('css ' + href));
+            };
+            document.head.appendChild(link);
+          });
+        }
+
+        function loadFonts() {
+          var pre1 = document.createElement('link');
+          pre1.rel = 'preconnect';
+          pre1.href = 'https://fonts.googleapis.com';
+          document.head.appendChild(pre1);
+          var pre2 = document.createElement('link');
+          pre2.rel = 'preconnect';
+          pre2.href = 'https://fonts.gstatic.com';
+          pre2.crossOrigin = 'anonymous';
+          document.head.appendChild(pre2);
+          var fonts = document.createElement('link');
+          fonts.rel = 'stylesheet';
+          fonts.href =
+            'https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Outfit:wght@500;600;700&family=Pixelify+Sans:wght@500;600;700&display=swap';
+          document.head.appendChild(fonts);
+        }
+
+        Promise.all([
+          loadStylesheet('./css/os.css'),
+          fetch('./shell.html').then(function (res) {
+            if (!res.ok) throw new Error('shell');
+            return res.text();
+          }),
+        ])
+          .then(function (parts) {
+            var html = parts[1];
+            setStatus('starting');
+            loadFonts();
+            desktop.innerHTML = html;
+            desktop.hidden = false;
+            return import('./js/main.js');
+          })
+          .then(function () {
+            setStatus('ready');
+            requestAnimationFrame(function () {
+              boot.classList.add('is-out');
+              setTimeout(function () {
+                boot.remove();
+              }, 380);
+            });
+          })
+          .catch(function (err) {
+            console.error(err);
+            setStatus('boot failed');
+          });
+      })();
+    </script>
+  </body>
+</html>
