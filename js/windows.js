@@ -326,7 +326,6 @@ export function loadGameFrame(id, src, opts = {}) {
     const onLoad = () => {
       iframe.removeEventListener('load', onLoad);
       win.classList.remove('is-game-loading');
-      win.classList.add('is-game-live');
       resolve(iframe);
     };
     iframe.addEventListener('load', onLoad);

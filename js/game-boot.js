@@ -1,8 +1,9 @@
 /**
- * Full-screen game boot splash — separates launch feel from the OS shell.
+ * Full-screen game boot splash — covers the OS until the game is ready.
  */
 
-const MIN_BOOT_MS = 1100;
+const MIN_BOOT_MS = 850;
+const EXIT_MS = 260;
 
 /**
  * @param {{ title: string, icon?: string }} meta
@@ -26,7 +27,6 @@ export function createGameBoot(meta) {
     </div>
   `;
   document.body.appendChild(root);
-  // next frame → enter animation
   requestAnimationFrame(() => root.classList.add('is-in'));
 
   const statusEl = root.querySelector('.game-boot__status');
@@ -36,8 +36,13 @@ export function createGameBoot(meta) {
     setStatus(text) {
       if (statusEl) statusEl.textContent = text;
     },
+    /** Hold the splash for a short minimum so the load never flashes. */
+    async waitReady() {
+      const left = Math.max(0, MIN_BOOT_MS - (Date.now() - startedAt));
+      if (left) await wait(left);
+      if (statusEl) statusEl.textContent = 'ready';
+    },
     /**
-     * Wait out minimum splash time, then leave.
      * @param {{ ok?: boolean, message?: string }} [opts]
      */
     async finish(opts = {}) {
@@ -45,16 +50,12 @@ export function createGameBoot(meta) {
       if (!ok && statusEl) {
         statusEl.textContent = opts.message || 'boot failed';
         root.classList.add('is-fail');
-        await wait(900);
-      } else {
-        const left = Math.max(0, MIN_BOOT_MS - (Date.now() - startedAt));
-        if (left) await wait(left);
-        if (statusEl) statusEl.textContent = 'ready';
-        await wait(180);
+        await wait(700);
       }
+
       root.classList.add('is-out');
       root.classList.remove('is-in');
-      await wait(420);
+      await wait(EXIT_MS);
       root.remove();
       document.documentElement.classList.remove('is-game-booting');
     },

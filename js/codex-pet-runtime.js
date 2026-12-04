@@ -53,7 +53,6 @@ export function startCodexPet(sheetUrl, opts = {}) {
     top: '40px',
     zIndex: String(Math.max(zIndex, 80)),
     pointerEvents: 'auto',
-    cursor: 'grab',
     touchAction: 'none',
     backgroundRepeat: 'no-repeat',
     backgroundSize: `${COLS * displayW}px auto`,
@@ -160,7 +159,7 @@ export function startCodexPet(sheetUrl, opts = {}) {
     clickArmed = true;
     dragDx = e.clientX - x;
     dragDy = e.clientY - y;
-    el.style.cursor = 'grabbing';
+    el.classList.add('is-dragging');
     el.setPointerCapture?.(e.pointerId);
     clearEmote();
     setBusy(true);
@@ -184,7 +183,7 @@ export function startCodexPet(sheetUrl, opts = {}) {
   function endDrag(e) {
     if (!dragging) return;
     dragging = false;
-    el.style.cursor = 'grab';
+    el.classList.remove('is-dragging');
     try {
       if (e && 'pointerId' in e) el.releasePointerCapture?.(/** @type {PointerEvent} */ (e).pointerId);
     } catch {

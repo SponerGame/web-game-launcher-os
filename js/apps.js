@@ -643,7 +643,7 @@ function buildGamesFolder() {
 }
 
 /**
- * Boot splash → load iframe → reveal game window (OS chrome stays behind the veil).
+ * Boot splash only → when ready, open the game on top → dismiss splash under it.
  * @param {{ id: string, title: string, icon: string, src: string, width?: number, height?: number }} game
  */
 async function launchGame(game) {
@@ -666,14 +666,17 @@ async function launchGame(game) {
       deferFrame: true,
     });
     win.classList.add('is-awaiting-boot');
-    boot.setStatus('loading rom');
+    boot.setStatus('loading');
     await loadGameFrame(id, game.src, { title: game.title });
-    boot.setStatus('linking bridge');
-    await new Promise((r) => setTimeout(r, 220));
-    boot.setStatus('ready');
-    await boot.finish({ ok: true });
+    await boot.waitReady();
+
+    // Game appears on top of the splash; splash then fades underneath.
+    win.classList.add('is-over-boot');
     win.classList.remove('is-awaiting-boot');
-    win.classList.add('is-game-reveal');
+    focusWindow(id);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await boot.finish({ ok: true });
+    win.classList.remove('is-over-boot');
     focusWindow(id);
   } catch (err) {
     console.error(err);

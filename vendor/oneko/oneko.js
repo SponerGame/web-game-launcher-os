@@ -122,7 +122,6 @@
     nekoEl.style.height = "32px";
     nekoEl.style.position = "fixed";
     nekoEl.style.pointerEvents = "auto";
-    nekoEl.style.cursor = "grab";
     nekoEl.style.touchAction = "none";
     nekoEl.style.imageRendering = "pixelated";
     nekoEl.style.left = `${nekoPosX - 16}px`;
@@ -142,7 +141,7 @@
       window.__WEBOS_ONEKO_HELD__ = true;
       holdOffX = event.clientX - nekoPosX;
       holdOffY = event.clientY - nekoPosY;
-      nekoEl.style.cursor = "grabbing";
+      nekoEl.classList.add("is-dragging");
       nekoEl.setPointerCapture?.(event.pointerId);
       event.preventDefault();
       event.stopPropagation();
@@ -164,7 +163,7 @@
       if (!held) return;
       held = false;
       window.__WEBOS_ONEKO_HELD__ = false;
-      nekoEl.style.cursor = "grab";
+      nekoEl.classList.remove("is-dragging");
       try {
         nekoEl.releasePointerCapture?.(event.pointerId);
       } catch (_) {}
