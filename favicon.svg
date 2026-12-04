@@ -1,9 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#121810"/>
-  <rect x="4.5" y="6.5" width="23" height="19" rx="3.5" fill="#1c281c" stroke="#c8e6c8" stroke-width="1.6"/>
-  <path d="M4.5 10.2h23" stroke="#c8e6c8" stroke-width="1.6"/>
-  <rect x="4.5" y="6.5" width="23" height="3.7" rx="3.5" fill="#e6c84a"/>
-  <circle cx="8.4" cy="8.35" r="1.05" fill="#1a2010"/>
-  <circle cx="12.1" cy="8.35" r="1.05" fill="#1a2010"/>
-  <rect x="9" y="14" width="14" height="8" rx="1.5" fill="#2a3d2a" stroke="#8faf8f" stroke-width="1"/>
+  <!-- hard offset like #boot .mark -->
+  <rect x="5" y="5" width="24" height="24" rx="6" fill="#0a0e0a"/>
+  <rect x="3" y="3" width="24" height="24" rx="6" fill="#121810" stroke="#1a2010" stroke-width="1"/>
+  <rect x="3.75" y="3.75" width="22.5" height="22.5" rx="5.2" fill="none" stroke="#c8e6c8" stroke-width="1.75"/>
+  <text
+    x="15"
+    y="19.2"
+    text-anchor="middle"
+    font-family="system-ui, Segoe UI, sans-serif"
+    font-size="11"
+    font-weight="700"
+    letter-spacing="0.6"
+    fill="#c8e6c8"
+  >OS</text>
 </svg>
