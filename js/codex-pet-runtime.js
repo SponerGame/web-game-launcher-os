@@ -42,7 +42,7 @@ export function startCodexPet(sheetUrl, opts = {}) {
   const el = document.createElement('div');
   el.id = 'webos-codex-pet';
   el.className = 'webos-codex-pet';
-  el.title = 'перетащи · клик — помахать · двойной клик — прыжок';
+  el.title = 'drag · клик · dblclick';
   el.setAttribute('role', 'img');
   el.setAttribute('aria-label', 'Desktop pet');
   Object.assign(el.style, {

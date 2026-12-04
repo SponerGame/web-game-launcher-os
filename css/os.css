@@ -42,15 +42,17 @@ button,
   cursor: var(--cursor-pointer, pointer);
 }
 
-input,
+input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']),
 textarea,
 .notes-area,
 .field__input {
   cursor: var(--cursor-text, text);
 }
 
-input[type='range'] {
-  cursor: var(--cursor-pointer, pointer);
+/* Keep stylized cursor while dragging a slider even off the track */
+html.is-sliding,
+html.is-sliding * {
+  cursor: var(--cursor-pointer, pointer) !important;
 }
 
 #desktop {
@@ -96,6 +98,142 @@ input[type='range'] {
   filter: blur(8px);
   animation: drift 18s ease-in-out infinite alternate;
   pointer-events: none;
+  transition: opacity 0.6s ease, filter 0.6s ease, background 0.6s ease;
+}
+
+.weather-fx {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+html.weather-fx-on .weather-fx {
+  opacity: 1;
+}
+
+/* Atmosphere tint over wallpaper */
+html.weather-fx-on .wallpaper[data-wx='clear'] .wallpaper__glow {
+  opacity: 1;
+  background: radial-gradient(circle, rgba(255, 230, 150, 0.28), transparent 68%);
+}
+
+html.weather-fx-on .wallpaper[data-wx='partly'] .wallpaper__glow {
+  opacity: 0.85;
+}
+
+html.weather-fx-on .wallpaper[data-wx='clouds'] .wallpaper__glow,
+html.weather-fx-on .wallpaper[data-wx='clouds-night'] .wallpaper__glow {
+  opacity: 0.35;
+  filter: blur(14px) grayscale(0.2);
+}
+
+html.weather-fx-on .wallpaper[data-wx='clear-night'] .wallpaper__glow {
+  background: radial-gradient(circle, rgba(160, 190, 255, 0.16), transparent 68%);
+}
+
+html.weather-fx-on .wallpaper[data-wx='fog']::before,
+html.weather-fx-on .wallpaper[data-wx='rain']::before,
+html.weather-fx-on .wallpaper[data-wx='snow']::before,
+html.weather-fx-on .wallpaper[data-wx='storm']::before,
+html.weather-fx-on .wallpaper[data-wx='clouds']::before,
+html.weather-fx-on .wallpaper[data-wx='clouds-night']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+html.weather-fx-on .wallpaper[data-wx='fog']::before {
+  background: linear-gradient(180deg, rgba(200, 210, 220, 0.22), rgba(180, 190, 200, 0.35));
+  backdrop-filter: blur(1px);
+}
+
+html.weather-fx-on .wallpaper[data-wx='rain']::before,
+html.weather-fx-on .wallpaper[data-wx='storm']::before {
+  background: linear-gradient(180deg, rgba(20, 30, 50, 0.12), rgba(10, 18, 30, 0.28));
+}
+
+html.weather-fx-on .wallpaper[data-wx='snow']::before {
+  background: linear-gradient(180deg, rgba(220, 230, 245, 0.12), rgba(180, 200, 230, 0.2));
+}
+
+html.weather-fx-on .wallpaper[data-wx='clouds']::before {
+  background: rgba(30, 40, 55, calc(0.08 + var(--wx-clouds, 0.4) * 0.18));
+}
+
+html.weather-fx-on .wallpaper[data-wx='clear-night']::before,
+html.weather-fx-on .wallpaper[data-wx='clouds-night']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 8, 18, 0.28);
+  pointer-events: none;
+}
+
+.wx-drop {
+  position: absolute;
+  top: -12%;
+  width: 1.5px;
+  height: 14px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, transparent, rgba(200, 220, 255, 0.75));
+  transform: rotate(calc(12deg + var(--wx-wind, 0.3) * 16deg));
+  animation: wx-fall linear infinite;
+}
+
+.wx-flake {
+  position: absolute;
+  top: -8%;
+  border-radius: 50%;
+  background: rgba(245, 250, 255, 0.85);
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.35);
+  animation: wx-snow linear infinite;
+}
+
+.wx-flash {
+  position: absolute;
+  inset: 0;
+  background: rgba(220, 230, 255, 0.55);
+  opacity: 0;
+  animation: wx-lightning 7s ease-in-out infinite;
+}
+
+@keyframes wx-fall {
+  to {
+    transform: translate3d(calc(var(--wx-wind, 0.3) * 40px), 115vh, 0)
+      rotate(calc(12deg + var(--wx-wind, 0.3) * 16deg));
+  }
+}
+
+@keyframes wx-snow {
+  to {
+    transform: translate3d(calc(var(--wx-wind, 0.2) * 60px), 110vh, 0);
+  }
+}
+
+@keyframes wx-lightning {
+  0%,
+  88%,
+  100% {
+    opacity: 0;
+  }
+  90% {
+    opacity: 0.55;
+  }
+  92% {
+    opacity: 0.05;
+  }
+  94% {
+    opacity: 0.4;
+  }
+  96% {
+    opacity: 0;
+  }
 }
 
 @keyframes drift {
@@ -416,6 +554,103 @@ input[type='range'] {
   font-size: 1.1rem;
 }
 
+button.pill {
+  font: inherit;
+  color: inherit;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.pill--weather {
+  max-width: min(300px, 100%);
+  align-items: flex-start;
+  text-align: left;
+}
+
+.pill__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pill__row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pill__muted {
+  color: var(--text-dim);
+  font-weight: 500;
+  font-size: 0.8rem;
+}
+
+.pill__place {
+  color: var(--text-mute, var(--text-dim));
+  font-weight: 500;
+  font-size: 0.72rem;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pill__meta {
+  color: var(--text-mute, var(--text-dim));
+  font-weight: 500;
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  opacity: 0.9;
+}
+
+.pill--weather.is-weather-empty {
+  border-color: color-mix(in srgb, var(--danger, #e87878) 45%, transparent);
+}
+
+.pill--weather.is-weather-empty .pill__muted,
+.pill--weather.is-weather-empty #weather-temp {
+  color: var(--danger, #e87878);
+}
+
+.pill--weather.is-weather-loading {
+  opacity: 0.78;
+}
+
+.city-suggest {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 180px;
+  overflow: auto;
+  border-radius: var(--radius-control, 8px);
+  background: var(--surface-strong, var(--surface));
+  border: var(--border);
+  box-shadow: var(--shadow);
+}
+
+.city-suggest[hidden] {
+  display: none !important;
+}
+
+.city-suggest__item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: var(--cursor-pointer, pointer);
+}
+
+.city-suggest__item:hover,
+.city-suggest__item:focus-visible {
+  background: var(--accent-soft, rgba(255, 255, 255, 0.08));
+  outline: none;
+}
+
 .shortcut-row {
   display: flex;
   gap: 12px;
@@ -537,23 +772,59 @@ input[type='range'] {
   text-transform: lowercase;
 }
 
-.slider-field input[type='range'] {
-  appearance: none;
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-soft);
-  border: var(--border);
+.wslider {
+  position: relative;
+  width: 100%;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  touch-action: none;
+  user-select: none;
+  cursor: var(--cursor-pointer, pointer);
   outline: none;
 }
 
-.slider-field input[type='range']::-webkit-slider-thumb {
-  appearance: none;
+.wslider:focus-visible .wslider__thumb {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.wslider__track {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--surface-soft);
+  border: var(--border);
+  overflow: visible;
+}
+
+.wslider__fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--accent) 75%, var(--surface-soft));
+  pointer-events: none;
+}
+
+.wslider__thumb {
+  position: absolute;
+  top: 50%;
+  left: 0%;
   width: 18px;
   height: 18px;
-  border-radius: var(--radius-circle);
+  border-radius: var(--radius-circle, 50%);
   background: var(--accent);
-  border: 2px solid var(--accent-text);
+  border: 2px solid var(--accent-text, #1a2010);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.wslider.is-dragging .wslider__thumb {
+  transform: translate(-50%, -50%) scale(1.08);
 }
 
 .profile-chip {
@@ -1029,7 +1300,12 @@ html.is-shell-immersive .dock {
 .webos-codex-pet {
   z-index: 80 !important;
   pointer-events: auto;
-  cursor: grab;
+  cursor: var(--cursor-grab, grab);
+}
+
+#oneko:active,
+.webos-codex-pet:active {
+  cursor: var(--cursor-grabbing, grabbing);
 }
 
 #toast-host {
@@ -1115,11 +1391,6 @@ html.is-shell-immersive .dock {
   border-color: var(--accent);
 }
 
-.field__range {
-  width: 100%;
-  accent-color: var(--accent);
-}
-
 .notes-area {
   flex: 1;
   min-height: 280px;
@@ -1179,7 +1450,7 @@ html.is-shell-immersive .dock {
 
 .profile-btn:disabled {
   opacity: 0.35;
-  cursor: default;
+  cursor: var(--cursor-default, default);
 }
 
 .toggle-grid {
@@ -1196,7 +1467,7 @@ html.is-shell-immersive .dock {
   border-radius: var(--radius-sm);
   background: var(--surface);
   border: var(--border);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   color: var(--text);
   font-size: 0.82rem;
 }

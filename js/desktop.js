@@ -20,6 +20,8 @@ import {
   enableWidgetDrag,
   ensureWidgetGrips,
 } from './widgets.js';
+import { createSlider } from './slider.js';
+import { applyWeatherFx, paintWeatherWidget, refreshWeather } from './weather.js';
 import { focusWindow, isMinimized, isOpen, listOpen, minimizeWindow } from './windows.js';
 
 function hasVisibleGame() {
@@ -32,6 +34,11 @@ let timerRunning = false;
 let timerRaf = null;
 let timerStartedAt = 0;
 let lastPetKey = '';
+let lastWeatherKey = '';
+/** @type {ReturnType<typeof createSlider> | null} */
+let volumeSlider = null;
+/** @type {ReturnType<typeof createSlider> | null} */
+let brightnessSlider = null;
 
 export function bootDesktop() {
   const initial = getState();
@@ -46,6 +53,7 @@ export function bootDesktop() {
   renderDock();
   bindWidgets();
   bindRadio();
+  bindWeather();
   enableWidgetDrag({
     getLayout: () => getState().layout || defaultLayout(),
     getVisibility: () => getState().widgets,
@@ -54,6 +62,8 @@ export function bootDesktop() {
   });
   tickClock();
   setInterval(tickClock, 1000);
+  void syncWeather(initial, false);
+  setInterval(() => void syncWeather(getState(), true), 20 * 60 * 1000);
   subscribe((s) => {
     applyTheme(s.theme);
     applyRadii(s.radius);
@@ -65,6 +75,11 @@ export function bootDesktop() {
     syncControlPanel(s);
     const profileEl = document.getElementById('profile-chip');
     if (profileEl) profileEl.textContent = s.profile;
+    const wKey = `${s.weatherMode}|${s.weatherCity}|${s.weatherFx}|${s.widgets.weather !== false}`;
+    if (wKey !== lastWeatherKey) {
+      lastWeatherKey = wKey;
+      void syncWeather(s, true);
+    }
   });
 
   onBridgeMessage((msg) => {
@@ -98,7 +113,9 @@ function toggleApp(id) {
 }
 
 function applyBrightness(value) {
-  document.documentElement.style.setProperty('--brightness', String(value));
+  const n = Number(value);
+  const safe = Number.isFinite(n) ? Math.min(1, Math.max(0.4, n)) : 1;
+  document.documentElement.style.setProperty('--brightness', String(safe));
 }
 
 /**
@@ -163,18 +180,28 @@ function bindWidgets() {
     });
   });
 
-  const vol = document.getElementById('slider-volume');
-  const bri = document.getElementById('slider-brightness');
+  const volHost = document.getElementById('slider-volume');
+  const briHost = document.getElementById('slider-brightness');
+  const s0 = getState();
 
-  vol?.addEventListener('input', (e) => {
-    const t = /** @type {HTMLInputElement} */ (e.target);
-    update({ volume: Number(t.value) / 100 });
-  });
-
-  bri?.addEventListener('input', (e) => {
-    const t = /** @type {HTMLInputElement} */ (e.target);
-    update({ brightness: Number(t.value) / 100 });
-  });
+  if (volHost instanceof HTMLElement) {
+    volumeSlider?.destroy();
+    volumeSlider = createSlider(volHost, {
+      min: 0,
+      max: 100,
+      value: Math.round(s0.volume * 100),
+      onInput: (v) => update({ volume: v / 100 }),
+    });
+  }
+  if (briHost instanceof HTMLElement) {
+    brightnessSlider?.destroy();
+    brightnessSlider = createSlider(briHost, {
+      min: 40,
+      max: 100,
+      value: Math.round(s0.brightness * 100),
+      onInput: (v) => update({ brightness: v / 100 }),
+    });
+  }
 
   syncControlPanel(getState());
 }
@@ -198,6 +225,41 @@ function bindRadio() {
   paintRadio();
 }
 
+function bindWeather() {
+  const pill = document.querySelector('[data-widget="weather"]');
+  pill?.addEventListener('click', () => {
+    if (getState().widgetEdit) return;
+    void syncWeather(getState(), true);
+  });
+}
+
+/**
+ * @param {ReturnType<typeof getState>} s
+ * @param {boolean} force
+ */
+async function syncWeather(s, force) {
+  lastWeatherKey = `${s.weatherMode}|${s.weatherCity}|${s.weatherFx}|${s.widgets.weather !== false}`;
+  if (s.widgets.weather === false) {
+    applyWeatherFx(null, false);
+    return;
+  }
+  paintWeatherWidget(null, { status: 'loading' });
+  try {
+    const snap = await refreshWeather({
+      mode: s.weatherMode,
+      city: s.weatherCity,
+      force,
+    });
+    paintWeatherWidget(snap);
+    applyWeatherFx(snap, s.weatherFx !== false);
+  } catch (err) {
+    console.error(err);
+    const msg = err instanceof Error && err.message ? err.message : 'проверь сеть / место';
+    paintWeatherWidget(null, { status: 'empty', error: msg });
+    applyWeatherFx(null, false);
+  }
+}
+
 function paintRadio() {
   const { station, playing } = getRadio();
   const title = document.getElementById('radio-title');
@@ -214,14 +276,8 @@ function paintRadio() {
  * @param {ReturnType<typeof getState>} s
  */
 function syncControlPanel(s) {
-  const vol = document.getElementById('slider-volume');
-  const bri = document.getElementById('slider-brightness');
-  if (vol instanceof HTMLInputElement && document.activeElement !== vol) {
-    vol.value = String(Math.round(s.volume * 100));
-  }
-  if (bri instanceof HTMLInputElement && document.activeElement !== bri) {
-    bri.value = String(Math.round(s.brightness * 100));
-  }
+  volumeSlider?.setValue(Math.round(s.volume * 100));
+  brightnessSlider?.setValue(Math.round(s.brightness * 100));
 }
 
 function tickClock() {

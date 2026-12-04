@@ -13,6 +13,8 @@ import { CODEX_PETS, ONEKO_SKINS, PET_ENGINES } from './pets.js';
 import { THEMES } from './themes.js';
 import { defaultLayout, WIDGETS } from './widgets.js';
 import { createGameBoot } from './game-boot.js';
+import { createSlider } from './slider.js';
+import { searchCities } from './weather.js';
 import { focusWindow, isOpen, loadGameFrame, openWindow } from './windows.js';
 
 /**
@@ -141,14 +143,32 @@ function buildSettings() {
       </label>
 
       <div class="field">
+        <span>Погода</span>
+        <select class="field__input" id="weather-mode">
+          <option value="geo"${s.weatherMode === 'geo' ? ' selected' : ''}>геолокация</option>
+          <option value="city"${s.weatherMode === 'city' ? ' selected' : ''}>город</option>
+        </select>
+        <div class="field" style="margin-top:8px" id="weather-city-wrap" ${s.weatherMode === 'city' ? '' : 'hidden'}>
+          <span>Город</span>
+          <input class="field__input" id="weather-city" type="text" maxlength="64" placeholder="начни вводить…" autocomplete="off" value="${escapeAttr(s.weatherCity)}" />
+          <div class="city-suggest" id="weather-city-suggest" hidden></div>
+        </div>
+        <label class="widget-toggle${s.weatherFx ? ' is-on' : ''}" style="margin-top:8px">
+          <input type="checkbox" id="weather-fx" ${s.weatherFx ? 'checked' : ''} />
+          <span>Эффекты фона (дождь / снег / туман…)</span>
+        </label>
+        <p class="app-hint">Open-Meteo · клик по виджету обновляет</p>
+      </div>
+
+      <div class="field">
         <span>Цветовой профиль</span>
         <div class="theme-grid" id="theme-grid"></div>
       </div>
 
-      <label class="field">
+      <div class="field">
         <span>Скругление <em id="radius-label">${s.radius}</em></span>
-        <input class="field__range" id="set-radius" type="range" min="0" max="100" value="${s.radius}" />
-      </label>
+        <div id="set-radius" class="wslider" aria-label="Скругление"></div>
+      </div>
 
       <div class="field">
         <span>Виджеты</span>
@@ -158,7 +178,7 @@ function buildSettings() {
           <span>Режим раскладки</span>
         </label>
         <button type="button" class="profile-btn" id="layout-reset" style="margin-top:8px;width:100%">сбросить раскладку</button>
-        <p class="app-hint">«Режим раскладки»: пунктирные ячейки — свободные места. Соседи сами не сдвигаются.</p>
+        <p class="app-hint">Раскладка: пунктир — свободные ячейки, соседи не сдвигаются</p>
       </div>
 
       <div class="field">
@@ -187,20 +207,20 @@ function buildSettings() {
             ).join('')}
           </select>
         </label>
-        <p class="app-hint">По умолчанию выкл. Codex: drag, клик — машет, dblclick — прыжок, ПКМ — эмоция; idle умеет wait / review / wave / jump. oneko тоже можно таскать. Прячется в игре.</p>
+        <p class="app-hint">Codex: drag / клик / dblclick / ПКМ · oneko тоже таскается · прячется в игре</p>
       </div>
 
-      <label class="field">
+      <div class="field">
         <span>Громкость <em id="vol-label">${Math.round(s.volume * 100)}%</em></span>
-        <input class="field__range" id="set-volume" type="range" min="0" max="100" value="${Math.round(s.volume * 100)}" />
-      </label>
+        <div id="set-volume" class="wslider" aria-label="Громкость"></div>
+      </div>
 
-      <label class="field">
+      <div class="field">
         <span>Яркость <em id="bri-label">${Math.round(s.brightness * 100)}%</em></span>
-        <input class="field__range" id="set-brightness" type="range" min="40" max="100" value="${Math.round(s.brightness * 100)}" />
-      </label>
+        <div id="set-brightness" class="wslider" aria-label="Яркость"></div>
+      </div>
 
-      <p class="app-hint">Тема, виджеты, питомец, громкость, скругление и часовой пояс хранятся в активном профиле.</p>
+      <p class="app-hint">Настройки хранятся в активном профиле</p>
     `;
 
     const grid = root.querySelector('#theme-grid');
@@ -274,6 +294,103 @@ function buildSettings() {
       update({ timezone: t.value });
     });
 
+    const syncWeatherCityWrap = (mode) => {
+      const wrap = root.querySelector('#weather-city-wrap');
+      if (wrap instanceof HTMLElement) wrap.hidden = mode !== 'city';
+    };
+    root.querySelector('#weather-mode')?.addEventListener('change', (e) => {
+      const t = /** @type {HTMLSelectElement} */ (e.target);
+      update({ weatherMode: t.value === 'city' ? 'city' : 'geo' });
+      syncWeatherCityWrap(t.value);
+    });
+    root.querySelector('#weather-fx')?.addEventListener('change', (e) => {
+      const input = /** @type {HTMLInputElement} */ (e.target);
+      update({ weatherFx: input.checked });
+    });
+
+    const cityInput = /** @type {HTMLInputElement | null} */ (root.querySelector('#weather-city'));
+    const suggestBox = /** @type {HTMLElement | null} */ (root.querySelector('#weather-city-suggest'));
+    let suggestTimer = 0;
+    let suggestGen = 0;
+
+    let pickingCity = false;
+
+    /** @param {string} city */
+    const applyCity = (city) => {
+      const next = city.trim().slice(0, 64);
+      if (cityInput) cityInput.value = next;
+      if (suggestBox) {
+        suggestBox.hidden = true;
+        suggestBox.innerHTML = '';
+      }
+      update({ weatherCity: next, weatherMode: 'city' });
+    };
+
+    /** @param {Awaited<ReturnType<typeof searchCities>>} hits */
+    const renderSuggest = (hits) => {
+      if (!suggestBox) return;
+      if (!hits.length) {
+        suggestBox.hidden = true;
+        suggestBox.innerHTML = '';
+        return;
+      }
+      suggestBox.hidden = false;
+      suggestBox.innerHTML = hits
+        .map(
+          (h) =>
+            `<button type="button" class="city-suggest__item" data-city="${escapeAttr(h.label)}">${escapeHtml(h.label)}</button>`,
+        )
+        .join('');
+      suggestBox.querySelectorAll('[data-city]').forEach((btn) => {
+        // pointerdown + preventDefault: avoid input blur/change remount that eats the click
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          pickingCity = true;
+          applyCity(btn.getAttribute('data-city') || '');
+          pickingCity = false;
+          cityInput?.focus();
+        });
+      });
+    };
+
+    cityInput?.addEventListener('input', () => {
+      const q = cityInput.value.trim();
+      window.clearTimeout(suggestTimer);
+      if (q.length < 2) {
+        renderSuggest([]);
+        return;
+      }
+      const gen = ++suggestGen;
+      suggestTimer = window.setTimeout(() => {
+        void searchCities(q)
+          .then((hits) => {
+            if (gen !== suggestGen) return;
+            renderSuggest(hits);
+          })
+          .catch(() => {
+            if (gen !== suggestGen) return;
+            renderSuggest([]);
+          });
+      }, 280);
+    });
+    cityInput?.addEventListener('change', () => {
+      if (pickingCity) return;
+      update({ weatherCity: cityInput.value.trim().slice(0, 64) });
+    });
+    cityInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyCity(cityInput.value);
+      }
+    });
+    cityInput?.addEventListener('blur', () => {
+      window.setTimeout(() => {
+        if (pickingCity) return;
+        if (suggestBox) suggestBox.hidden = true;
+      }, 180);
+    });
+
     root.querySelector('#widget-edit')?.addEventListener('change', (e) => {
       const input = /** @type {HTMLInputElement} */ (e.target);
       setWidgetEdit(input.checked);
@@ -306,40 +423,93 @@ function buildSettings() {
       update({ petPixel: t.value });
     });
 
-    root.querySelector('#set-radius')?.addEventListener('input', (e) => {
-      const t = /** @type {HTMLInputElement} */ (e.target);
-      update({ radius: Number(t.value) });
-      const label = root.querySelector('#radius-label');
-      if (label) label.textContent = t.value;
+    /** @type {ReturnType<typeof createSlider>[]} */
+    const localSliders = [];
+    const mount = (id, opts) => {
+      const el = root.querySelector(id);
+      if (!(el instanceof HTMLElement)) return;
+      localSliders.push(
+        createSlider(el, {
+          ...opts,
+          onInput: (v) => {
+            sliding = true;
+            opts.onInput?.(v);
+          },
+        }),
+      );
+    };
+    mount('#set-radius', {
+      min: 0,
+      max: 100,
+      value: s.radius,
+      onInput: (v) => {
+        update({ radius: v });
+        const label = root.querySelector('#radius-label');
+        if (label) label.textContent = String(v);
+      },
     });
-
-    root.querySelector('#set-volume')?.addEventListener('input', (e) => {
-      const t = /** @type {HTMLInputElement} */ (e.target);
-      update({ volume: Number(t.value) / 100 });
-      const label = root.querySelector('#vol-label');
-      if (label) label.textContent = `${t.value}%`;
+    mount('#set-volume', {
+      min: 0,
+      max: 100,
+      value: Math.round(s.volume * 100),
+      onInput: (v) => {
+        update({ volume: v / 100 });
+        const label = root.querySelector('#vol-label');
+        if (label) label.textContent = `${v}%`;
+      },
     });
-
-    root.querySelector('#set-brightness')?.addEventListener('input', (e) => {
-      const t = /** @type {HTMLInputElement} */ (e.target);
-      update({ brightness: Number(t.value) / 100 });
-      const label = root.querySelector('#bri-label');
-      if (label) label.textContent = `${t.value}%`;
+    mount('#set-brightness', {
+      min: 40,
+      max: 100,
+      value: Math.round(s.brightness * 100),
+      onInput: (v) => {
+        update({ brightness: v / 100 });
+        const label = root.querySelector('#bri-label');
+        if (label) label.textContent = `${v}%`;
+      },
     });
   };
 
+  /** @type {boolean} */
+  let sliding = false;
+
   render();
+
+  const endSlide = () => {
+    if (!sliding) return;
+    sliding = false;
+    if (root.isConnected) render();
+  };
+  window.addEventListener('pointerup', endSlide);
+  window.addEventListener('pointercancel', endSlide);
+
   const unsub = subscribe(() => {
     if (!root.isConnected) {
       unsub();
+      window.removeEventListener('pointerup', endSlide);
+      window.removeEventListener('pointercancel', endSlide);
       return;
     }
     const active = document.activeElement;
-    if (active && root.contains(active) && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
-      const grid = root.querySelector('#theme-grid');
-      if (!grid) return;
+    const editing =
+      sliding ||
+      document.documentElement.classList.contains('is-sliding') ||
+      (active instanceof HTMLElement &&
+        root.contains(active) &&
+        (active.tagName === 'INPUT' ||
+          active.tagName === 'TEXTAREA' ||
+          active.tagName === 'SELECT' ||
+          active.classList.contains('wslider')));
+    if (editing) {
       const s = getState();
-      grid.querySelectorAll('.theme-swatch').forEach((el) => {
+      const radiusLabel = root.querySelector('#radius-label');
+      const volLabel = root.querySelector('#vol-label');
+      const briLabel = root.querySelector('#bri-label');
+      if (radiusLabel) radiusLabel.textContent = String(s.radius);
+      if (volLabel) volLabel.textContent = `${Math.round(s.volume * 100)}%`;
+      if (briLabel) briLabel.textContent = `${Math.round(s.brightness * 100)}%`;
+      const grid = root.querySelector('#theme-grid');
+      grid?.querySelectorAll('.theme-swatch').forEach((el) => {
         const btn = /** @type {HTMLElement} */ (el);
         btn.classList.toggle('is-active', btn.dataset.themeId === s.theme);
       });
@@ -448,7 +618,7 @@ function buildGamesFolder() {
 
   root.innerHTML = `
     <div class="game-list" id="game-list"></div>
-    <p class="app-hint">Запуск — отдельный boot-splash, потом окно игры (пет прячется). Dot Catch — WASM; Star Skip — canvas.</p>
+    <p class="app-hint">Dot Catch — WASM · Star Skip — canvas</p>
   `;
 
   const list = root.querySelector('#game-list');

@@ -1,5 +1,6 @@
 <div class="wallpaper" aria-hidden="true">
   <div class="wallpaper__glow"></div>
+  <div class="weather-fx" aria-hidden="true"></div>
 </div>
 
 <div class="stage" id="widget-board">
@@ -34,11 +35,17 @@
     </div>
   </div>
 
-  <div class="pill" data-widget="weather" aria-label="Погода" hidden>
-    <span class="pill__icon">☀</span>
-    <span>14°</span>
-    <span style="color: var(--text-dim); font-weight: 500; font-size: 0.8rem">clear</span>
-  </div>
+  <button type="button" class="pill pill--weather" data-widget="weather" aria-label="Погода" title="клик — обновить" hidden>
+    <span class="pill__icon" id="weather-icon">…</span>
+    <span class="pill__stack">
+      <span class="pill__row">
+        <span id="weather-temp">—°</span>
+        <span id="weather-label" class="pill__muted">загрузка…</span>
+      </span>
+      <span id="weather-place" class="pill__place"></span>
+      <span id="weather-meta" class="pill__meta"></span>
+    </span>
+  </button>
 
   <div class="shortcut-row" data-widget="shortcuts" hidden>
     <button type="button" class="shortcut" data-launch="settings" tabindex="0">
@@ -53,10 +60,6 @@
       <span class="shortcut__icon">▶</span>
       <span class="shortcut__label">games</span>
     </button>
-    <button type="button" class="shortcut" data-launch="trophies" tabindex="0">
-      <span class="shortcut__icon">★</span>
-      <span class="shortcut__label">trophies</span>
-    </button>
   </div>
 
   <section class="widget widget--timer" data-widget="timer" aria-label="Таймер" hidden>
@@ -68,14 +71,14 @@
   <section class="widget widget--panel" data-widget="panel" aria-label="Панель" hidden>
     <div class="panel__temp">14° <small>inside</small></div>
     <div id="profile-chip" class="profile-chip">гость</div>
-    <label class="slider-field">
+    <div class="slider-field">
       <span>volume</span>
-      <input id="slider-volume" type="range" min="0" max="100" value="75" />
-    </label>
-    <label class="slider-field">
+      <div id="slider-volume" class="wslider" aria-label="Громкость"></div>
+    </div>
+    <div class="slider-field">
       <span>brightness</span>
-      <input id="slider-brightness" type="range" min="40" max="100" value="100" />
-    </label>
+      <div id="slider-brightness" class="wslider" aria-label="Яркость"></div>
+    </div>
   </section>
 </div>
 
