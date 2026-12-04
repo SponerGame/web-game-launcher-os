@@ -4,6 +4,8 @@
 
 Репозиторий: [SponerGame/web-game-launcher-os](https://github.com/SponerGame/web-game-launcher-os).
 
+**Demo (GitHub Pages):** [https://sponergame.github.io/web-game-launcher-os/](https://sponergame.github.io/web-game-launcher-os/)
+
 ## Быстрый старт
 
 Нужен любой статический сервер (модули ES не работают с `file://`):
@@ -14,6 +16,8 @@ python -m http.server 8765
 ```
 
 Открой [http://127.0.0.1:8765/](http://127.0.0.1:8765/).
+
+Прод-сборка не нужна: GitHub Actions на каждый push в `master` выкладывает корень репо на Pages (workflow `.github/workflows/pages.yml`). Один раз в настройках репо: **Settings → Pages → Source → GitHub Actions**.
 
 ## Что умеет
 
