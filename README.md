@@ -6,6 +6,14 @@
 
 **Demo (GitHub Pages):** [https://sponergame.github.io/web-game-launcher-os/](https://sponergame.github.io/web-game-launcher-os/)
 
+Pages без сборки: корень `master` (файл `.nojekyll` уже есть). Один раз в репо:
+
+1. [Settings → Pages](https://github.com/SponerGame/web-game-launcher-os/settings/pages)
+2. **Build and deployment → Source** → *Deploy from a branch*
+3. Branch: **`master`** / folder: **`/ (root)`** → Save
+
+Дальше каждый push в `master` обновляет сайт.
+
 ## Быстрый старт
 
 Нужен любой статический сервер (модули ES не работают с `file://`):
@@ -16,8 +24,6 @@ python -m http.server 8765
 ```
 
 Открой [http://127.0.0.1:8765/](http://127.0.0.1:8765/).
-
-Прод-сборка не нужна: GitHub Actions на каждый push в `master` выкладывает корень репо на Pages (workflow `.github/workflows/pages.yml`). Один раз в настройках репо: **Settings → Pages → Source → GitHub Actions**.
 
 ## Что умеет
 
