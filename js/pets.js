@@ -220,6 +220,8 @@ let perchPhase = 'travel';
 let phaseSince = 0;
 let nextDecisionAt = 0;
 let petsHidden = false;
+/** True while user drags / emotes the Codex pet — perch AI yields. */
+let userBusy = false;
 
 function petGlobals() {
   return /** @type {any} */ (globalThis);
@@ -389,7 +391,7 @@ function startPerchLoop() {
   const tick = () => {
     perchTimer = window.setTimeout(tick, PERCH_TICK_MS);
     if (activeEngine !== 'oneko' && activeEngine !== 'codex') return;
-    if (petsHidden) return;
+    if (petsHidden || userBusy) return;
 
     const perches = listPerches();
     if (!perches.length) {
@@ -515,6 +517,7 @@ function stopCodex() {
 }
 
 function stopAll() {
+  userBusy = false;
   stopPerchLoop();
   stopOneko();
   stopCodex();
@@ -537,15 +540,53 @@ async function startOneko(skinId) {
 }
 
 /**
+ * @param {{ x: number, y: number }} pos
+ */
+function adoptDropPoint(pos) {
+  const perches = listPerches();
+  let best = null;
+  let bestD = 96;
+  for (const p of perches) {
+    const pt = pointOnPerch(p.el, 'sit');
+    const d = Math.hypot(pt.x - pos.x, pt.y - pos.y);
+    if (d < bestD) {
+      bestD = d;
+      best = p;
+    }
+  }
+  if (best) {
+    setAimOn(best, 'sit');
+    return;
+  }
+  currentPerch = null;
+  perchAim = {
+    x: Math.min(Math.max(18, pos.x), innerWidth - 18),
+    y: Math.min(Math.max(18, pos.y), innerHeight - 18),
+  };
+  perchPhase = 'sit';
+  phaseSince = Date.now();
+  nextDecisionAt = Date.now() + SIT_MIN_MS + Math.random() * (SIT_MAX_MS - SIT_MIN_MS);
+  publishAim();
+}
+
+/**
  * @param {string} petId
  */
 async function startCodex(petId) {
   stopCodex();
+  userBusy = false;
   const pet = CODEX_PETS.find((p) => p.id === petId) || CODEX_PETS[0];
   const runtime = startCodexPet(pet.sheet, {
     scale: 0.4,
     speed: 1.6,
-    getAim: () => perchAim,
+    getAim: () => (userBusy ? null : perchAim),
+    onBusyChange: (busy) => {
+      userBusy = Boolean(busy);
+    },
+    onDrop: (pos) => {
+      adoptDropPoint(pos);
+      userBusy = false;
+    },
   });
   codexRuntime = runtime;
   await runtime.ready;

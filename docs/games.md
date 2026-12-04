@@ -9,7 +9,7 @@
 | Фича | Поведение |
 | --- | --- |
 | Окно | Drag titlebar, resize, свернуть / закрыть / maximize |
-| Старт игры | `game: true` → окно сразу maximize, `dataset.game = 1` |
+| Старт игры | boot-splash → `game: true` maximize + iframe; `dataset.game = 1` |
 | Immersive | При maximize / browser fullscreen dock прячется |
 | Пет | Скрывается, пока есть несвернутая игра; после close / minimize возвращается |
 | Fullscreen | Browser Fullscreen API по запросу из игры (`F` в примерах) |

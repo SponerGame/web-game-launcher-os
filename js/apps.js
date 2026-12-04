@@ -12,7 +12,8 @@ import {
 import { CODEX_PETS, ONEKO_SKINS, PET_ENGINES } from './pets.js';
 import { THEMES } from './themes.js';
 import { defaultLayout, WIDGETS } from './widgets.js';
-import { openWindow } from './windows.js';
+import { createGameBoot } from './game-boot.js';
+import { focusWindow, isOpen, loadGameFrame, openWindow } from './windows.js';
 
 /**
  * @typedef {{
@@ -186,7 +187,7 @@ function buildSettings() {
             ).join('')}
           </select>
         </label>
-        <p class="app-hint">Сидит на виджетах / dock, иногда ходит по краю, редко меняет место. Прячется, пока открыта игра. Codex — атласы с topics/codex-pets (CDN); oneko — классика.</p>
+        <p class="app-hint">По умолчанию выкл. Codex: drag, клик — машет, dblclick — прыжок, ПКМ — эмоция; idle умеет wait / review / wave / jump. oneko тоже можно таскать. Прячется в игре.</p>
       </div>
 
       <label class="field">
@@ -447,7 +448,7 @@ function buildGamesFolder() {
 
   root.innerHTML = `
     <div class="game-list" id="game-list"></div>
-    <p class="app-hint">Каждая игра открывается в окне (пет прячется). Dot Catch — WASM; Star Skip — canvas.</p>
+    <p class="app-hint">Запуск — отдельный boot-splash, потом окно игры (пет прячется). Dot Catch — WASM; Star Skip — canvas.</p>
   `;
 
   const list = root.querySelector('#game-list');
@@ -463,19 +464,51 @@ function buildGamesFolder() {
       </span>
     `;
     btn.addEventListener('click', () => {
-      openWindow({
-        id: `game-${game.id}`,
-        title: game.title,
-        width: game.width || 480,
-        height: game.height || 360,
-        iframeSrc: game.src,
-        game: true,
-      });
+      void launchGame(game);
     });
     list?.appendChild(btn);
   }
 
   return root;
+}
+
+/**
+ * Boot splash → load iframe → reveal game window (OS chrome stays behind the veil).
+ * @param {{ id: string, title: string, icon: string, src: string, width?: number, height?: number }} game
+ */
+async function launchGame(game) {
+  const id = `game-${game.id}`;
+  if (isOpen(id)) {
+    focusWindow(id);
+    return;
+  }
+
+  const boot = createGameBoot({ title: game.title, icon: game.icon });
+  boot.setStatus('preparing');
+
+  try {
+    const win = openWindow({
+      id,
+      title: game.title,
+      width: game.width || 480,
+      height: game.height || 360,
+      game: true,
+      deferFrame: true,
+    });
+    win.classList.add('is-awaiting-boot');
+    boot.setStatus('loading rom');
+    await loadGameFrame(id, game.src, { title: game.title });
+    boot.setStatus('linking bridge');
+    await new Promise((r) => setTimeout(r, 220));
+    boot.setStatus('ready');
+    await boot.finish({ ok: true });
+    win.classList.remove('is-awaiting-boot');
+    win.classList.add('is-game-reveal');
+    focusWindow(id);
+  } catch (err) {
+    console.error(err);
+    await boot.finish({ ok: false, message: 'load failed' });
+  }
 }
 
 /** @param {string} current */

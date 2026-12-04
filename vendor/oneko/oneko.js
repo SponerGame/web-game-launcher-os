@@ -117,10 +117,13 @@
   
     nekoEl.id = "oneko";
     nekoEl.ariaHidden = true;
+    nekoEl.title = "перетащи мышкой";
     nekoEl.style.width = "32px";
     nekoEl.style.height = "32px";
     nekoEl.style.position = "fixed";
-    nekoEl.style.pointerEvents = "none";
+    nekoEl.style.pointerEvents = "auto";
+    nekoEl.style.cursor = "grab";
+    nekoEl.style.touchAction = "none";
     nekoEl.style.imageRendering = "pixelated";
     nekoEl.style.left = `${nekoPosX - 16}px`;
     nekoEl.style.top = `${nekoPosY - 16}px`;
@@ -130,7 +133,48 @@
     
     document.body.appendChild(nekoEl);
 
+    let held = false;
+    let holdOffX = 0;
+    let holdOffY = 0;
+    nekoEl.addEventListener("pointerdown", function (event) {
+      if (event.button != null && event.button !== 0) return;
+      held = true;
+      window.__WEBOS_ONEKO_HELD__ = true;
+      holdOffX = event.clientX - nekoPosX;
+      holdOffY = event.clientY - nekoPosY;
+      nekoEl.style.cursor = "grabbing";
+      nekoEl.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    nekoEl.addEventListener("pointermove", function (event) {
+      if (!held) return;
+      nekoPosX = event.clientX - holdOffX;
+      nekoPosY = event.clientY - holdOffY;
+      nekoPosX = Math.min(Math.max(16, nekoPosX), window.innerWidth - 16);
+      nekoPosY = Math.min(Math.max(16, nekoPosY), window.innerHeight - 16);
+      mousePosX = nekoPosX;
+      mousePosY = nekoPosY;
+      window.__WEBOS_ONEKO_TARGET__ = { x: nekoPosX, y: nekoPosY };
+      nekoEl.style.left = `${nekoPosX - 16}px`;
+      nekoEl.style.top = `${nekoPosY - 16}px`;
+      setSprite("alert", 0);
+    });
+    function endHold(event) {
+      if (!held) return;
+      held = false;
+      window.__WEBOS_ONEKO_HELD__ = false;
+      nekoEl.style.cursor = "grab";
+      try {
+        nekoEl.releasePointerCapture?.(event.pointerId);
+      } catch (_) {}
+      window.__WEBOS_ONEKO_TARGET__ = { x: nekoPosX, y: nekoPosY };
+    }
+    nekoEl.addEventListener("pointerup", endHold);
+    nekoEl.addEventListener("pointercancel", endHold);
+
     document.addEventListener("mousemove", function (event) {
+      if (held) return;
       mousePosX = event.clientX;
       mousePosY = event.clientY;
     });
@@ -229,6 +273,9 @@
 
   function frame() {
     frameCount += 1;
+    if (window.__WEBOS_ONEKO_HELD__) {
+      return;
+    }
     // WebOS: optional perch target (widgets / dock) when set.
     const target = window.__WEBOS_ONEKO_TARGET__;
     const aimX = target && Number.isFinite(target.x) ? target.x : mousePosX;

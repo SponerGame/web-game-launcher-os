@@ -768,6 +768,196 @@ input[type='range'] {
   background: #000;
 }
 
+.os-window__body.is-game-pending {
+  background:
+    radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 55%),
+    #0a0c10;
+}
+
+.os-window.is-awaiting-boot {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.94);
+  filter: blur(2px);
+}
+
+.os-window.is-game-loading .os-window__frame {
+  opacity: 0.35;
+}
+
+.os-window.is-game-reveal {
+  animation: game-window-reveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes game-window-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(12px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+/* Full-screen game boot — feels like leaving the OS */
+html.is-game-booting .stage,
+html.is-game-booting .dock {
+  filter: blur(6px) saturate(0.7);
+  pointer-events: none;
+}
+
+html.is-game-booting #oneko,
+html.is-game-booting .webos-codex-pet {
+  visibility: hidden !important;
+}
+
+.game-boot {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+
+.game-boot.is-in {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.game-boot.is-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.game-boot__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 35%, color-mix(in srgb, var(--accent) 28%, #0c1018), transparent 55%),
+    linear-gradient(160deg, #070a10 0%, #121820 55%, #0a0e14 100%);
+  animation: game-boot-veil 1.1s ease both;
+}
+
+.game-boot__card {
+  position: relative;
+  z-index: 1;
+  width: min(320px, 86vw);
+  text-align: center;
+  padding: 28px 22px 24px;
+  border-radius: var(--radius-window, 16px);
+  background: color-mix(in srgb, var(--surface-strong, #121820) 88%, transparent);
+  border: var(--border-strong, 2px solid rgba(0, 0, 0, 0.75));
+  box-shadow: var(--shadow), 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+  transform: translateY(18px) scale(0.94);
+  opacity: 0;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+}
+
+.game-boot.is-in .game-boot__card {
+  transform: none;
+  opacity: 1;
+}
+
+.game-boot.is-out .game-boot__card {
+  transform: translateY(-10px) scale(1.02);
+  opacity: 0;
+}
+
+.game-boot__icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  font-size: 1.8rem;
+  border-radius: var(--radius-md, 12px);
+  border: 2px solid color-mix(in srgb, var(--accent) 70%, var(--text));
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  animation: game-boot-pulse 1.15s ease-in-out infinite;
+  font-family: var(--font-pixel, var(--font-display));
+}
+
+.game-boot__title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+.game-boot__status {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: lowercase;
+  color: var(--text-dim);
+}
+
+.game-boot.is-fail .game-boot__status {
+  color: var(--danger, #e87878);
+  letter-spacing: 0.04em;
+  text-transform: none;
+  font-weight: 600;
+}
+
+.game-boot__bar {
+  width: 140px;
+  height: 4px;
+  margin: 16px auto 0;
+  border-radius: var(--radius-pill, 999px);
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+  overflow: hidden;
+}
+
+.game-boot.is-fail .game-boot__bar {
+  display: none;
+}
+
+.game-boot__bar i {
+  display: block;
+  height: 100%;
+  width: 38%;
+  border-radius: inherit;
+  background: var(--accent);
+  animation: game-boot-bar 0.85s ease-in-out infinite;
+}
+
+@keyframes game-boot-veil {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes game-boot-pulse {
+  50% {
+    transform: scale(1.05);
+    box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+}
+
+@keyframes game-boot-bar {
+  0% {
+    transform: translateX(-130%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
+}
+
 .dock {
   position: absolute;
   left: 50%;
@@ -834,10 +1024,12 @@ html.is-shell-immersive .dock {
   margin-left: 4px;
 }
 
-/* pets above windows/dock */
+/* pets above windows/dock so drag/click works */
 #oneko,
 .webos-codex-pet {
-  z-index: 45 !important;
+  z-index: 80 !important;
+  pointer-events: auto;
+  cursor: grab;
 }
 
 #toast-host {

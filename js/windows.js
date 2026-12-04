@@ -290,16 +290,71 @@ export function hasVisibleGame() {
 }
 
 /**
+ * @param {string} title
+ */
+function createGameFrame(title) {
+  const iframe = document.createElement('iframe');
+  iframe.title = title;
+  iframe.className = 'os-window__frame';
+  iframe.allow = 'autoplay; gamepad; fullscreen; keyboard-map';
+  iframe.setAttribute('allowfullscreen', '');
+  return iframe;
+}
+
+/**
+ * Attach / reload a game iframe after the boot splash.
+ * @param {string} id
+ * @param {string} src
+ * @param {{ title?: string }} [opts]
+ * @returns {Promise<HTMLIFrameElement>}
+ */
+export function loadGameFrame(id, src, opts = {}) {
+  const win = openWindows.get(id);
+  if (!win) return Promise.reject(new Error('window missing'));
+  const body = win.querySelector('.os-window__body');
+  if (!(body instanceof HTMLElement)) return Promise.reject(new Error('body missing'));
+
+  let iframe = win.querySelector('iframe');
+  if (!(iframe instanceof HTMLIFrameElement)) {
+    iframe = createGameFrame(opts.title || win.dataset.title || id);
+    body.appendChild(iframe);
+  }
+  body.classList.remove('is-game-pending');
+  win.classList.add('is-game-loading');
+
+  return new Promise((resolve, reject) => {
+    const onLoad = () => {
+      iframe.removeEventListener('load', onLoad);
+      win.classList.remove('is-game-loading');
+      win.classList.add('is-game-live');
+      resolve(iframe);
+    };
+    iframe.addEventListener('load', onLoad);
+    iframe.addEventListener(
+      'error',
+      () => {
+        iframe.removeEventListener('load', onLoad);
+        win.classList.remove('is-game-loading');
+        reject(new Error('game frame failed'));
+      },
+      { once: true },
+    );
+    iframe.src = src;
+  });
+}
+
+/**
  * @param {{
  *   id: string,
  *   title: string,
- *   body: HTMLElement | string,
+ *   body?: HTMLElement | string,
  *   width?: number,
  *   height?: number,
  *   x?: number,
  *   y?: number,
  *   iframeSrc?: string,
  *   game?: boolean,
+ *   deferFrame?: boolean,
  * }} opts
  */
 export function openWindow(opts) {
@@ -351,13 +406,12 @@ export function openWindow(opts) {
   if (!(body instanceof HTMLElement)) throw new Error('body missing');
 
   if (opts.iframeSrc) {
-    const iframe = document.createElement('iframe');
+    const iframe = createGameFrame(opts.title);
     iframe.src = opts.iframeSrc;
-    iframe.title = opts.title;
-    iframe.className = 'os-window__frame';
-    iframe.allow = 'autoplay; gamepad; fullscreen; keyboard-map';
-    iframe.setAttribute('allowfullscreen', '');
     body.appendChild(iframe);
+  } else if (opts.game && opts.deferFrame) {
+    // Frame attached later by loadGameFrame (boot splash).
+    body.classList.add('is-game-pending');
   } else if (typeof opts.body === 'string') {
     body.innerHTML = opts.body;
   } else {
